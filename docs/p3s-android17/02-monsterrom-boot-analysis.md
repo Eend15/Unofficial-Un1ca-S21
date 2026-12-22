@@ -19,6 +19,7 @@ Source review, 2026-12-22. Branches: `seventeen` (9353588d, has a p3s target) an
 | fstab | Sets filesystem and `ro`; removes /data encryption | Floppy fstab accepts erofs/ext4/f2fs | Reuse the filesystem step; keep encryption |
 | ueventd | Moves `/vendor/ueventd.rc` to `/vendor/etc/` | Same problem (B4) | Reuse |
 | SELinux | Stock 30.0 mapping; `seventeen` adds large vendor patches and permissive mode | See test below (B1) | Reuse stock mapping; stay enforcing |
+| ION label | Both branches add `/dev/ion` as `ion_device` | New blocker B8: stock labels it in the system policy; donor and p3s vendor do not. FlopKernel has `CONFIG_ION=y` | Reuse |
 | VNDK | Target's v30 APEX, manifest changed to 30 | v30 is in stock system_ext (B2) | Reuse |
 | 32-bit | S21 FE libraries, linker, and 32-bit parts added to runtime and i18n APEXes | Own p3s Android 15 firmware has a 32-bit set | Reuse method; try own firmware first (B3) |
 | VINTF | QPR2 adds stock matrices 5 and 6 | Donor starts at 7; stock has both (B5) | Reuse |
@@ -59,6 +60,7 @@ FlopKernel ignores unknown SELinux extended permissions with a warning (`securit
 5. 32-bit linker, libraries, self-test and runtime/i18n APEX additions.
 6. `zygote64` and 64-bit ABI properties.
 7. fstab filesystem types matching the built images.
+8. `/dev/ion` label in the vendor file contexts.
 
 ## Open risks
 
