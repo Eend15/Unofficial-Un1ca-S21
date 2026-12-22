@@ -22,7 +22,7 @@ diff -rq --no-dereference "$T/vendor" "$C/v" | grep -v 'File .* is a' > "$C/vend
 echo "--- labels and ownership"
 lab() { dump.erofs --path="$1" "$B/images/system.img" 2>/dev/null | grep -E 'Uid|Access' | tr -s ' \n' ' '; echo; }
 for f in /system/bin/init /system/bin/linker /system/bin/bootstrap/linker /system/lib/libc++.so /system/lib/bootstrap/libc.so /system/apex/com.android.runtime.apex; do echo "$f $(lab $f)"; done
-for f in /default.prop /etc/ueventd.rc /etc/fstab.exynos2100 /etc/selinux/vendor_file_contexts /etc/selinux/vendor_property_contexts; do
+for f in /etc/seccomp_policy/samsung.software.media.c2-base-policy /etc/seccomp_policy/samsung.software.media.c2-ext-policy /default.prop /etc/ueventd.rc /etc/fstab.exynos2100 /etc/selinux/vendor_file_contexts /etc/selinux/vendor_property_contexts; do
     n=$(debugfs -R "ea_get $f security.selinux" "$B/images/vendor.img" 2>/dev/null); o=$(debugfs -R "ea_get $f security.selinux" "$STOCK/vendor.img" 2>/dev/null)
     m=$(debugfs -R "stat $f" "$B/images/vendor.img" 2>/dev/null | grep -E 'Mode|User' | tr -s ' \n' ' ' | grep -oE 'Mode: [0-7]+|User: [0-9]+|Group: [0-9]+' | tr '\n' ' ')
     if [ "$n" = "$o" ] || [ $f = /etc/ueventd.rc ]; then ok "$f $m$n"; else bad "$f label: $n / stock $o"; fi; done

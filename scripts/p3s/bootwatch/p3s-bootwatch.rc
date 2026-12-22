@@ -5,3 +5,8 @@ service p3s_bootwatch /system/bin/bootstrap/linker64 /system/bin/sh /system/bin/
     seclabel u:r:p3s_bootwatch:s0
     setenv LD_LIBRARY_PATH /system/lib64/bootstrap:/system/lib64
     oneshot
+
+# USB debugging from the first boot, for the PC key in /adb_keys only.
+on property:ro.persistent_properties.ready=true
+    setprop persist.adb.tradeinmode 0
+    setprop persist.sys.usb.config mtp,adb

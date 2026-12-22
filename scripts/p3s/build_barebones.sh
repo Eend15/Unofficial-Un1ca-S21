@@ -51,6 +51,13 @@ for l in 5 6; do
     meta system/etc/vintf/compatibility_matrix.$l.xml 0 0 644 system_file
 done
 
+# Android 17 dropped vendor policy 30.0 from its list; step 1 ships the matching mapping, so declare it.
+DM=$SYS/etc/vintf/compatibility_matrix.device.xml
+grep -q '<sepolicy-version>30.0<' "$DM" && { echo "30.0 already listed"; exit 1; }
+sed 's#^\( *\)<sepolicy-version>31.0</sepolicy-version>#\1<sepolicy-version>30.0</sepolicy-version>\n&#' "$DM" > "$W/t"
+[ "$(grep -c '<sepolicy-version>30.0<' "$W/t")" = 1 ]; python3 -I -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$W/t"
+rm "$DM"; mv "$W/t" "$DM"; chmod 644 "$DM"
+
 say "4. 32-bit libraries, linker and runtime APEX (from the S21 Ultra's own firmware)"
 [ "$(ls "$SYS/lib")" = modules ]
 while IFS= read -r f; do
@@ -67,6 +74,36 @@ rm "$SYS/apex/com.android.runtime.apex"
 python3 -I "$HERE/build_runtime_apex.py" "$DONOR/system/system/apex/com.android.runtime.apex" \
     "$TGT/system/apex/com.android.runtime.apex" "$SYS/apex/com.android.runtime.apex" "$W/runtime" "$P/tools/bin" "$SEC"
 
+say "4b. Thermal policy: stock S21 Ultra instead of S24 FE"
+# The S24 FE policy limits an NPU clock this phone does not have, and the health service crashes on it.
+# Without the encrypted policies the unmodified app reads plain XML named by the floating feature.
+SD=priv-app/SamsungDeviceHealthManagerService/SamsungDeviceHealthManagerService.apk
+from_stock /system/$SD "$W/stock-sdhms.apk"; mkdir -p "$W/sdhms"
+unzip -q -o -j "$W/stock-sdhms.apk" res/raw/siop_p3s_exynos2100.xml -d "$W/sdhms"
+bash "$HERE/read_sdhms_policy.sh" "$DONOR/system/system/$SD" siop_r12s_s5e9945 "$W/sdhms/donor"
+python3 -I "$HERE/check_sdhms_policy.py" "$DONOR/system/system/$SD" "$W/sdhms/siop_p3s_exynos2100.xml" "$W/sdhms/p3s.xml"
+for f in "$W/sdhms/p3s.xml" "$W/sdhms/donor/siop_default.xml" "$W/sdhms/donor/ssrm_default.xml"; do python3 -I "$HERE/check_sdhms_policy.py" "$DONOR/system/system/$SD" "$f"; done
+python3 -I "$HERE/edit_apk_assets.py" "$DONOR/system/system/$SD" "$W/sdhms/new.apk" \
+    remove=assets/siop_default remove=assets/siop_model remove=assets/ssrm_default \
+    "add=assets/siop_default.xml:$W/sdhms/donor/siop_default.xml" \
+    "add=assets/siop_p3s_exynos2100.xml:$W/sdhms/p3s.xml" "add=assets/ssrm_default.xml:$W/sdhms/donor/ssrm_default.xml"
+rm "$SYS/$SD"; cp "$W/sdhms/new.apk" "$SYS/$SD"
+rm -f "$W/t"; sed 's#>siop_r12s_s5e9945</SEC_FLOATING_FEATURE_SYSTEM_CONFIG_SIOP#>siop_p3s_exynos2100</SEC_FLOATING_FEATURE_SYSTEM_CONFIG_SIOP#' "$SYS/etc/floating_feature.xml" > "$W/t"
+grep -q '>siop_p3s_exynos2100<' "$W/t"; rm "$SYS/etc/floating_feature.xml"; mv "$W/t" "$SYS/etc/floating_feature.xml"
+
+say "4c. Secure storage and engineering mode clients that speak the vendor's HIDL interfaces"
+# The A17 clients only know the AIDL services; without an answer Bluetooth times out while reading its key.
+for l in libvkmanager.so libvkjni.so lib.engmode.samsung.so lib.engmodejni.samsung.so; do
+    rm "$SYS/lib64/$l"; from_stock /system/lib64/$l "$SYS/lib64/$l"
+done
+for l in vendor.samsung.hardware.security.{engmode@1.0,vaultkeeper@2.0}.so; do
+    [ ! -e "$SYS/lib64/$l" ]; from_stock /system/lib64/$l "$SYS/lib64/$l"; meta system/lib64/$l 0 0 644 system_lib_file
+done
+rm "$SYS/apex/com.android.bt.apex"
+python3 -I "$HERE/build_runtime_apex.py" "$DONOR/system/system/apex/com.android.bt.apex" - "$SYS/apex/com.android.bt.apex" "$W/bt" "$P/tools/bin" "$SEC" \
+    link=lib64/libhidlbase.so:/system/lib64/libhidlbase.so \
+    link=lib64/vendor.samsung.hardware.security.vaultkeeper@2.0.so:/system/lib64/vendor.samsung.hardware.security.vaultkeeper@2.0.so
+
 say "5. 64-bit app ABI only"
 chmod u+w "$SYS/build.prop"
 printf '%s\n' '' '# p3s barebones: the donor has no 32-bit app runtime' ro.product.cpu.abilist=arm64-v8a \
@@ -80,6 +117,12 @@ if [ "${6:-}" = --bootwatch ]; then
     [ "$(grep -c "^    start ueventd$" "$SYS/etc/init/hw/init.rc")" = 1 ]
     sed -i "s/^    start ueventd$/&\n    start p3s_bootwatch/" "$SYS/etc/init/hw/init.rc"
     sed -i -E "s/^( *reboot_on_failure) reboot,.*/\1 reboot,recovery/" "$SYS"/etc/init/{apexd,netbpfload,netd,vold,hw/init}.rc
+    if [ -n "${P3S_ADB_KEYS:-}" ]; then
+        say "5c. TEST ONLY: root ADB for the PC key in P3S_ADB_KEYS; ADB authentication stays on"
+        rm "$W/system/adb_keys"; awk 'NF{print $1" p3s-test-pc"}' "$P3S_ADB_KEYS" > "$W/system/adb_keys"
+        unmeta adb_keys; meta adb_keys 0 0 644 system_file
+        grep -q '^ro.debuggable=0$' "$SYS/build.prop"; sed -i 's/^ro.debuggable=0$/ro.debuggable=1/' "$SYS/build.prop"
+    fi
 fi
 
 say "6. Vendor: edit a copy of the stock ext4 image in place"
@@ -101,6 +144,8 @@ CMD
 V=$TGT/vendor
 sed 's/^ro.zygote=zygote64_32$/ro.zygote=zygote64/' "$V/default.prop" > "$W/vendor/default.prop"
 grep -qx ro.zygote=zygote64 "$W/vendor/default.prop"
+grep -q dex2oat64.enabled "$W/vendor/default.prop" "$V/build.prop" && { echo "dex2oat64 already set"; exit 1; }
+printf '%s\n' '# p3s: the A17 runtime has no dex2oat32' dalvik.vm.dex2oat64.enabled=true >> "$W/vendor/default.prop"
 cp "$V/ueventd.rc" "$W/vendor/ueventd.rc"
 { cat "$V/etc/selinux/vendor_file_contexts"; printf '\n/dev/ion    u:object_r:ion_device:s0\n'; } > "$W/vendor/vendor_file_contexts"
 sed 's/^init\.svc\.vendor\.wvkprov_server_hal/# duplicate of system_ext: &/' "$V/etc/selinux/vendor_property_contexts" > "$W/vendor/vendor_property_contexts"
@@ -121,6 +166,8 @@ same "$W/vendor/vendor_file_contexts" /etc/selinux/vendor_file_contexts
 same "$W/vendor/vendor_property_contexts" /etc/selinux/vendor_property_contexts
 same "$W/vendor/fstab.exynos2100" /etc/fstab.exynos2100
 put "$W/vendor/ueventd.rc" /etc/ueventd.rc 0 0 644 vendor_configs_file
+# Samsung's A17 rules for the same software codec service: the Android 11 ones kill it (SIGSYS) under the A17 libc.
+for f in base ext; do f=samsung.software.media.c2-$f-policy; tr -d '\r' < "$DONOR/vendor/etc/seccomp_policy/$f" > "$W/vendor/$f"; same "$W/vendor/$f" "/etc/seccomp_policy/$f"; done
 e2fsck -fn "$VI" > "$W/e2fsck.log" 2>&1 || { cat "$W/e2fsck.log"; exit 1; }
 
 say "7. Boot images"

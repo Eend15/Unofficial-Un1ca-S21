@@ -22,17 +22,16 @@ to_recovery() {
     fi
     t sync
     $L /system/bin/toolbox setprop sys.powerctl reboot,recovery
-    t sleep 60; say "clean reboot did not happen, forcing it"; echo 1 > $STATE; t sync
+    t sleep 60; say "clean reboot did not happen, forcing it"; echo 2 > $STATE; t sync
     echo b > /proc/sysrq-trigger
 }
 trap 'snap; exit 0' TERM
 
-last=$(t cat $STATE 2>/dev/null)
-if [ "$last" = 1 ]; then
-    [ -f $M/dmesg.txt ] && t mv $M/dmesg.txt $M/dmesg-previous-boot.txt
-    to_recovery "previous boot stopped without finishing (see dmesg-previous-boot.txt or the newest boot folder)"
-fi
-echo 1 > $STATE; t rm -f $M/dmesg.txt $M/dmesg-early.txt $M/reason.txt; t sync
+last=$(t cat $STATE 2>/dev/null); last=${last:-0}
+# One interrupted start can be somebody using the buttons; two in a row are a failure.
+[ "$last" -gt 0 ] && [ -f $M/dmesg.txt ] && t mv $M/dmesg.txt $M/dmesg-previous-boot.txt
+[ "$last" -gt 1 ] && to_recovery "the last two starts stopped without finishing (see dmesg-previous-boot.txt or the newest boot folder)"
+echo $((last+1)) > $STATE; t rm -f $M/dmesg.txt $M/dmesg-early.txt $M/reason.txt; t sync
 say started
 
 # Stage 1: only /metadata is available.
@@ -54,9 +53,13 @@ case "$(t cat /proc/mounts)" in *" /cache "*)
 start=$(t cut -d. -f1 /proc/uptime); z= zn=0 s= sn=0
 while :; do
     snap
+    case "$(prop sys.boot.reason)" in *rescueparty*) to_recovery "Android restarted itself after repeated crashes: $(prop sys.boot.reason)";; esac
     if [ "$(prop sys.boot_completed)" = 1 ]; then
         echo 0 > $STATE; echo "boot completed" > $OUT/reason.txt; say "boot completed"
-        t sleep 60; snap; [ -n "$LC" ] && kill $LC; t sync; exit 0
+        j=0; while [ $j -lt 30 ]; do
+            [ "$(prop init.svc.adbd)" = running ] || /system/bin/cmd settings put global adb_enabled 1 > /dev/null 2>&1
+            t sleep 10; snap; j=$((j+1))
+        done; [ -n "$LC" ] && kill $LC; t sync; exit 0
     fi
     # Logd is not running yet when logcat first starts; restart it if it left.
     if [ -n "$LC" ] && ! kill -0 $LC 2>/dev/null; then $L /system/bin/logcat -b all -v threadtime -f $OUT/logcat.txt -r 4096 -n 3 > /dev/null 2>&1 & LC=$!; fi

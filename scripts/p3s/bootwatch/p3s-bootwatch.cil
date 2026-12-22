@@ -6,3 +6,12 @@
 (typeattributeset mlstrustedsubject (p3s_bootwatch))
 (typepermissive p3s_bootwatch)
 (allow init p3s_bootwatch (process (transition siginh rlimitinh noatsecure sigkill sigstop signal signull getpgid setpgid getattr)))
+; "adb root" for the trusted PC. The su domain exists in the user policy but has no rules.
+(typepermissive su)
+(typeattributeset mlstrustedsubject (su))
+(allow adbd su (process (dyntransition)))
+(allow domain su (binder (call transfer)))
+(allow domain su (fd (use)))
+(allow domain su (fifo_file (read write getattr append ioctl)))
+(allow domain su (unix_stream_socket (read write getattr connectto shutdown)))
+(allow domain su (process (sigchld)))
