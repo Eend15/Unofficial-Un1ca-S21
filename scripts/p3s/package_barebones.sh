@@ -10,7 +10,7 @@ cp "$P/rom/prebuilts/bootable/deprecated-ota/updater" "$M/update-binary"
 parts="system vendor product odm"
 { echo remove_all_groups; echo "add_group group_basic 11739856896"
   for p in $parts; do echo "add $p group_basic"; done
-  for p in $parts; do echo "resize $p $(stat -c %s "$B/images/$p.img")"; done; } > "$Z/dynamic_partitions_op_list"
+  for p in $parts; do s=$(stat -c %s "$B/images/$p.img"); case $p in system) s=$((s + 536870912));; vendor) s=$((s + 67108864));; esac; echo "resize $p $s"; done; } > "$Z/dynamic_partitions_op_list" # spare room for later fixes
 for p in $parts; do img2sdat -o "$Z" "$B/images/$p.img" > "$B/work/img2sdat-$p.log" 2>&1 & done; wait
 for p in $parts; do [ -s "$Z/$p.transfer.list" ] && [ -e "$Z/$p.new.dat" ] || { echo "conversion failed: $p"; exit 1; }; done
 cp "$B"/images/{boot,vendor_boot,dtbo}.img "$Z/"

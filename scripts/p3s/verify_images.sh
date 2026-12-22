@@ -44,6 +44,7 @@ wait $a; wait $b; cat "$C/elf64.log" "$C/elf32.log" | cut -c1-150
 grep -hE '^(LIB|SYM) /bin' "$C"/elf*.log | grep -vE 'gpsd|taadaemon' && bad "a vendor program has unresolved links" || ok "all vendor programs except gpsd and taadaemon resolve"
 echo "--- boot images"
 mkdir "$C/b"; unpack_bootimg --boot_img "$B/images/boot.img" --out "$C/b" > "$C/boot.info" 2>&1; grep -E 'version|cmdline|patch' "$C/boot.info"
+grep "command line" "$C/boot.info"; grep -q "selinux=permissive" "$C/boot.info" && bad "boot image asks for permissive SELinux" || ok "boot image does not ask for permissive SELinux"
 cmp "$C/b/kernel" "$KERNEL/Image" && ok "kernel is FlopKernel's Image" || bad "kernel"
 strings "$C/b/kernel" | grep -m1 'Linux version'
 cmp "$B/images/vendor_boot.img" "$KERNEL/vendor_boot.img" && cmp "$B/images/dtbo.img" "$KERNEL/dtbo_p3s.img" && ok "vendor_boot and dtbo unchanged"

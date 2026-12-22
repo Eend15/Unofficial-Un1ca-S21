@@ -2,7 +2,8 @@
 # Barebones One UI 9 / Android 17 test build for the Galaxy S21 Ultra (p3s).
 # Only changes needed to boot. No ROM patches, tweaks, debloat or root.
 #
-# usage: build_barebones.sh WORKSPACE STOCK_IMAGES KERNEL_DIR STOCK_BOOT OUTPUT
+# usage: build_barebones.sh WORKSPACE STOCK_IMAGES KERNEL_DIR STOCK_BOOT OUTPUT [--bootwatch]
+# --bootwatch adds a log collector that returns to recovery after a failed boot (test builds only).
 # All inputs are read only. OUTPUT must not exist yet.
 set -euo pipefail
 P=$1 STOCK=$2 KERNEL=$3 STOCK_BOOT=$4 OUT=$5
@@ -71,6 +72,16 @@ chmod u+w "$SYS/build.prop"
 printf '%s\n' '' '# p3s barebones: the donor has no 32-bit app runtime' ro.product.cpu.abilist=arm64-v8a \
     ro.product.cpu.abilist32= ro.product.cpu.abilist64=arm64-v8a >> "$SYS/build.prop"
 
+if [ "${6:-}" = --bootwatch ]; then
+    say "5b. TEST ONLY: boot log collector and automatic return to recovery"
+    cp "$HERE/bootwatch/p3s-bootwatch.sh" "$SYS/bin/"; meta system/bin/p3s-bootwatch.sh 0 2000 755 system_file
+    cp "$HERE/bootwatch/p3s-bootwatch.rc" "$SYS/etc/init/"; meta system/etc/init/p3s-bootwatch.rc 0 0 644 system_file
+    cat "$HERE/bootwatch/p3s-bootwatch.cil" >> "$EXT/etc/selinux/system_ext_sepolicy.cil"
+    [ "$(grep -c "^    start ueventd$" "$SYS/etc/init/hw/init.rc")" = 1 ]
+    sed -i "s/^    start ueventd$/&\n    start p3s_bootwatch/" "$SYS/etc/init/hw/init.rc"
+    sed -i -E "s/^( *reboot_on_failure) reboot,.*/\1 reboot,recovery/" "$SYS"/etc/init/{apexd,netbpfload,netd,vold,hw/init}.rc
+fi
+
 say "6. Vendor: edit a copy of the stock ext4 image in place"
 blocks() { dumpe2fs -h "$1" 2>/dev/null | awk '/^Block count/{print $3}'; }
 for i in vendor odm; do cp "$STOCK/$i.img" "$OUT/images/$i.img"; truncate -s $(( $(blocks "$STOCK/$i.img") * 4096 )) "$OUT/images/$i.img"; done
@@ -102,6 +113,9 @@ owner() { debugfs -R "stat $1" "$STOCK/vendor.img" 2>/dev/null | awk '/^User:/{p
 label() { debugfs -R "ea_get $1 security.selinux" "$STOCK/vendor.img" 2>/dev/null | grep -oE 'object_r:[a-z0-9_]+' | cut -d: -f2; }
 mode() { debugfs -R "stat $1" "$STOCK/vendor.img" 2>/dev/null | grep -oE 'Mode: +[0-9]+' | grep -oE '[0-7]{3}$'; }
 same() { put "$1" "$2" $(owner "$2") "$(mode "$2")" "$(label "$2")"; }
+# Some phones already have an f2fs /cache; accept both.
+awk '{print} $2=="/cache" && $3=="ext4"{print $1"\t/cache\tf2fs\tnoatime,nosuid,nodev,discard\twait,check"}' "$W/vendor/fstab.exynos2100" > "$W/t"; mv "$W/t" "$W/vendor/fstab.exynos2100"
+[ "$(awk '$2=="/cache"' "$W/vendor/fstab.exynos2100" | wc -l)" = 2 ]
 same "$W/vendor/default.prop" /default.prop
 same "$W/vendor/vendor_file_contexts" /etc/selinux/vendor_file_contexts
 same "$W/vendor/vendor_property_contexts" /etc/selinux/vendor_property_contexts
@@ -116,7 +130,11 @@ gzip -dc "$W/boot/ramdisk" > "$W/boot/r.cpio"; (cd "$W/boot/r" && cpio -id --qui
 cp "$FF" "$W/boot/r/fstab.exynos2100"
 mkbootfs "$W/boot/r" | gzip -n > "$W/boot/ramdisk"
 cp "$KERNEL/Image" "$W/boot/kernel"
-xargs -0 -a "$W/boot/args" mkbootimg --output "$OUT/images/boot.img"
+CMD=$(python3 -I "$P/tools/bin/unpack_bootimg" --boot_img "$STOCK_BOOT/boot.img" --out "$W/boot/x" | sed -n "s/^command line args: //p")
+CMD=$(sed "s/androidboot\.selinux=permissive *//" <<< "$CMD")   # Samsung ships this flag; release init ignores it
+[ "${6:-}" = --bootwatch ] && CMD="$CMD androidboot.init_fatal_reboot_target=recovery"
+mapfile -d "" -t args < "$W/boot/args"
+mkbootimg "${args[@]}" --cmdline "$CMD" --output "$OUT/images/boot.img"   # the last --cmdline wins
 printf SEANDROIDENFORCE >> "$OUT/images/boot.img"
 cp "$KERNEL/vendor_boot.img" "$OUT/images/vendor_boot.img"; cp "$KERNEL/dtbo_p3s.img" "$OUT/images/dtbo.img"
 [ "$(stat -c %s "$OUT/images/boot.img")" -le 67108864 ]

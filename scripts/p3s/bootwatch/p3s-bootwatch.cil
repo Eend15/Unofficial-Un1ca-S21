@@ -1,0 +1,8 @@
+; p3s test builds only. One permissive domain for the boot log collector; everything else stays enforcing.
+(type p3s_bootwatch)
+(roletype r p3s_bootwatch)
+(typeattributeset domain (p3s_bootwatch))
+(typeattributeset coredomain (p3s_bootwatch))
+(typeattributeset mlstrustedsubject (p3s_bootwatch))
+(typepermissive p3s_bootwatch)
+(allow init p3s_bootwatch (process (transition siginh rlimitinh noatsecure sigkill sigstop signal signull getpgid setpgid getattr)))

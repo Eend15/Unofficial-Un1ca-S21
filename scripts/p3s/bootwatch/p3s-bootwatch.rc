@@ -1,0 +1,7 @@
+# p3s test builds only. Started from early-init in init.rc.
+service p3s_bootwatch /system/bin/bootstrap/linker64 /system/bin/sh /system/bin/p3s-bootwatch.sh
+    user root
+    group root system log readproc cache
+    seclabel u:r:p3s_bootwatch:s0
+    setenv LD_LIBRARY_PATH /system/lib64/bootstrap:/system/lib64
+    oneshot
