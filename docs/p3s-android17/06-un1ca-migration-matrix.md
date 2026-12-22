@@ -9,26 +9,39 @@ PENDING = not evaluated on this donor yet; nothing is claimed about it.
 | vndk | VNDK 30 from an A73 | ADAPTED | ADAPTED | own VNDK 30, in the barebones build | boots |
 | vintf | complete replacement matrix (A16) | REPLACED | REPLACED | donor matrix plus vendor policy 30.0 | dialog gone |
 | selinux | removes unsupported entries | ADAPTED | ADAPTED | mapping work in the barebones build | boots enforcing |
-| dvfs | smali and asset replacement, written for another app version | ADAPTED | ADAPTED | plain S21 policy checked against the app; no smali | crash fixed; CPU policy name in ssrm.jar PENDING |
+| dvfs | smali and asset replacement, written for another app version | ADAPTED | ADAPTED | plain S21 thermal policy (barebones); series 07 selects Samsung's own Exynos 2100 touch policy, still present in the donor app | crash fixed; series 07 runs in build 11 without a crash, effect not measured |
 | tweaks: dex2oat64 property | vendor property | DIRECT | DIRECT | vendor default.prop | compilation works |
 | __floating_feature | target features over donor features | ADAPTED | ADAPTED | series 01; 51 new features decided one by one | 120 Hz tested live |
 | stock_blobs: feature files | match `com.sec.feature.*` | DIRECT | DIRECT | series 02 | see below |
 | spen | S22 Ultra apps, S22 libandroid_runtime | INCOMPATIBLE (library) | ADAPTED | series 02; own S21 apps | pen sounds PENDING |
-| product_feature: fingerprint | ultrasonic to optical only | PENDING | PENDING | opposite direction must be written | reader detected, still handled as optical |
-| product_feature: display, resolution, audio, Wi-Fi, RIL | 60 smali patches | PENDING | PENDING | | |
-| stock_blobs: audio effects, boot logo; camera, saiv, platform blobs | target libraries | PENDING | PENDING | | |
+| product_feature: fingerprint | ultrasonic to optical only | REIMPLEMENTED | REIMPLEMENTED | series 06: framework, services, SystemUI, BiometricSetting back to ultrasonic | `dumpsys fingerprint`: type 2 (ultrasonic, under display); enrolling a finger NOT TESTED |
+| product_feature: resolution | Android 16 surfaceflinger and bootanimation, framework, gamemanager, Settings and SystemUI smali | REPLACED | REIMPLEMENTED | series 05: three switches of the donor's own multi resolution code, selector restored in Settings, zoom follows the resolution | live: panel 1440x3200/1080x2400/720x1600, 600/450/300 dpi, zoom 680/510/340 |
+| product_feature: display, audio, Wi-Fi, RIL | 60 smali patches | PENDING | PENDING | | |
+| camera (target, platform, blobs) | hex-patched S21 libraries, complete Android 16 camera-feature.xml, model name edits in vendor libraries | ADAPTED | ADAPTED | series 03: 11 own libraries added, 16 replaced, 3 donor blur libraries moved out so the vendor's own one is used, own portrait models, merged option file, codec node v2; the vendor edits are not needed (`ro.boot.em.model`) | saved on the phone: 0.6x/1x/3x/10x, front, 108 MP (12000x9000), Pro, night, food, rear and front portrait, video, slow motion, portrait video, Single Take. NOT TESTED: blur on a real subject, 8K, picture quality |
+| stock_blobs: audio effects, boot logo; saiv | target libraries | PENDING | PENDING | | |
 | platform chiclet kernel | downloads another kernel | INCOMPATIBLE | INCOMPATIBLE | project uses the Floppy kernel | not used |
 | platform singlesim, edge_lighting, stock_props; target camera, raw_camera, variants | hex patches and properties | PENDING | PENDING | | |
-| __props, _debloat, adb, bluetooth, ese, fmradio, fs, legacy, miscs, nfc, proca, rro, signature, uwb | see `unica/patches` | PENDING | PENDING | | |
+| signature | public AOSP platform key accepted through smali | REPLACED (certificate step moved) | REIMPLEMENTED | series 04: one call after `collectCertificatesLI`; private key made on the build PC, never committed | live: re-signed Settings and SystemUI keep the system uid |
+| nfc, ese, uwb | S21 libraries and configs, or smali to switch parts off | not needed | not needed | none: donor services speak to this vendor | NFC on, secure element eSE1 connected, UWB feature present; payments and tags NOT TESTED |
+| _debloat: dexpreopt | removes all precompiled code and the boot profile | ADAPTED | ADAPTED | with series 06; the boot profile is kept, only its dex checksums change | |
+| (not in UN1CA) 32-bit libbinder | UN1CA donors still ship 32-bit libraries | needed | needed | series 08: 13 service manager command numbers follow Android 17; read from both libraries at build time | live: camera locked up after every recording, now 3 of 3 recordings without a bad frame |
+| __props, _debloat, adb, bluetooth, fmradio, fs, legacy, miscs, proca, rro | see `unica/patches` | PENDING | PENDING | | |
 | all 24 modules in `unica/mods` | see `unica/mods` | PENDING | PENDING | | |
 
 ## Reported problems, in progress
 
 | Problem | Known so far | Next check on the phone |
 |---|---|---|
-| Resolution selector, DPI, quality, flicker | Donor `CoreRune` has every resolution switch off. UN1CA turns on two of them and also installs an Android 16 surfaceflinger, which cannot be used here. Stock density is 600 at WQHD | composer display modes; `wm size` and density with the donor surfaceflinger; screenshots and frame statistics |
-| Full camera | 22 S21 camera-related libraries are absent from the donor; donor `portrait_data` models are for the Exynos 2400 NPU | test every lens and mode, read the errors, overlay libraries one group at a time |
-| NPU wakelock | Driver takes one wakelock when the NPU powers up and releases it only when it is closed. Which process keeps it open is not known yet | `/sys/class/wakeup`, open files on the NPU device, screen-off test |
+| Resolution selector, DPI, quality, flicker | Solved live, series 05. The donor compiled the selector out; its density formula needs the 1440 pixel density | 120 Hz while scrolling and no display driver errors in all three modes; no refresh rate change in 22 s on a still screen; flicker by eye at low brightness is for the user to judge |
+| Full camera | Series 03 and 08. Rear portrait aborted in the donor's blur library; every video recording was followed by "Camera failed" because `media.codec` (32-bit) waited 5 s for a service while holding the frame lock | blur on a person, 8K, quality in daylight; Single Take's service crashes only when the camera app is force-stopped while it is connected (donor behaviour) |
+| NPU wakelock | The leak could NOT be reproduced. `npu_run_wlock` is held only while the camera is open and released 5 to 7 s later, also after crashes. The wrong chip models that crashed AI services are replaced (series 03). No kernel change | a night on battery without USB: USB itself keeps the phone awake |
 
 Build 09 (series 01 and 02): image checks 0 failures. First installation was incomplete: piece 20 of 106 failed its checksum and was
 not written, and the phone was restarted anyway because a pipe hid the error. `push_image.sh` now retries and the caller stops on failure.
+
+Build 10 (series 01 to 06): image checks 0 failures, first boot 68 s including recompilation of the system code. Testing it found the rear
+portrait crash and the camera lock-up after recording.
+
+Build 11 (series 01 to 08): image checks 0 failures, first boot 62 s, SELinux enforcing, no temporary mounts. Two damaged pieces were caught and sent
+again. Retested: two recordings in a row, rear portrait, photo, WQHD and FHD. Screen off for 45 s: processors at 400 to 1170 MHz, NPU suspended,
+no app wakelock. Series 07 causes no crash; that the new touch policy is really read has not been shown separately.

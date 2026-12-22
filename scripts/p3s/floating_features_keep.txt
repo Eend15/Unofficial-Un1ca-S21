@@ -4,7 +4,7 @@ AUDIO_SUPPORT_MICMODE_QUICK_PANEL delete microphone modes of the audio HAL
 AUDIO_SUPPORT_VOIP_VIA_SMART_MONITOR keep
 BATTERY_SUPPORT_BSOH_GALAXYDIAGNOSTICS delete battery health from the charger driver
 BATTERY_SUPPORT_BSOH_SETTINGS delete battery health from the charger driver
-BATTERY_SUPPORT_PASS_THROUGH delete charger hardware
+BATTERY_SUPPORT_PASS_THROUGH delete donor value; UN1CA platform sff.sh sets its own value afterwards
 BIXBY_SUPPORT_BIXBYKWD delete wake-up firmware
 CAMERA_CONFIG_AIFRC_EXTENSIONS delete NPU
 CAMERA_CONFIG_AIFRC_SPEC delete NPU
