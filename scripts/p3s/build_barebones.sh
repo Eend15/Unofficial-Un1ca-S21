@@ -126,9 +126,11 @@ if [ "${6:-}" = --bootwatch ]; then
 fi
 
 # UN1CA patches, one file each; P3S_SERIES="01 02" selects them. Empty = barebones.
+. "$HERE/code_edits.sh"
 for n in ${P3S_SERIES:-}; do
     f=$(ls "$HERE/series/$n"-*.sh); say "UN1CA $(basename "$f" .sh)"; . "$f"
 done
+say "Code edits"; apply_code_edits
 
 say "6. Vendor: edit a copy of the stock ext4 image in place"
 blocks() { dumpe2fs -h "$1" 2>/dev/null | awk '/^Block count/{print $3}'; }
