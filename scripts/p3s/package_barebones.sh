@@ -17,7 +17,7 @@ cp "$B"/images/{boot,vendor_boot,dtbo}.img "$Z/"
 { cat <<'S'
 ui_print("********************************************");
 ui_print(" EXPERIMENTAL - One UI 9 barebones for p3s");
-ui_print(" Never booted. For first-boot testing only.");
+ui_print(" Test build: has root ADB for one PC. Not for daily use.");
 ui_print("********************************************");
 getprop("ro.boot.em.model") == "SM-G998B" || abort("E3004: This package is only for SM-G998B; this is \"" + getprop("ro.boot.em.model") + "\".");
 getprop("ro.boot.bootloader") == "G998BXXSJHZC2" || abort("E3003: This package needs firmware G998BXXSJHZC2; found \"" + getprop("ro.boot.bootloader") + "\".");

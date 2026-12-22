@@ -15,10 +15,15 @@ B=$((size / 4096)); len() { local c=$((B - $1 * 16384)); [ $c -gt 16384 ] && c=1
 [ "$(wc -l < "$X/phone_sums")" = "$(wc -l < "$C")" ] || { echo "could not read the partition"; exit 1; }
 todo=$(diff <(tr -d '\r' < "$C") "$X/phone_sums" | awk '/^</{print $2}'); echo "$4: $(wc -w <<< "$todo") of $(wc -l < "$C") pieces to send"
 for i in $todo; do
-    dd if="$I" of="$X/piece" bs=1048576 skip=$((i * 64)) count=64 2>/dev/null; "$A" push "$X/piece" /tmp/piece > /dev/null || { echo "copy failed"; exit 1; }
-    w=$(awk -v i="$i" '$1==i{print $2}' "$C" | tr -d '\r')
-    r=$("$A" shell "[ \"\$(sha256sum < /tmp/piece | cut -d' ' -f1)\" = $w ] && dd if=/tmp/piece of=$T bs=4096 seek=$((i * 16384)) conv=notrunc 2>/dev/null && echo ok; rm -f /tmp/piece" 2>/dev/null | tr -d '\r')
-    [ "$r" = ok ] || { echo "piece $i damaged, not written"; exit 1; }
+    w=$(awk -v i="$i" '$1==i{print $2}' "$C" | tr -d '\r'); r=
+    for try in 1 2 3 4; do      # nothing is written unless the piece is intact both here and on the phone
+        dd if="$I" of="$X/piece" bs=1048576 skip=$((i * 64)) count=64 2>/dev/null
+        [ "$(sha256sum < "$X/piece" | cut -d' ' -f1)" = "$w" ] || { echo "piece $i: bad read on the PC (try $try)"; continue; }
+        "$A" push "$X/piece" /tmp/piece > /dev/null 2>&1 || { echo "piece $i: copy failed (try $try)"; sleep 3; continue; }
+        r=$("$A" shell "[ \"\$(sha256sum < /tmp/piece | cut -d' ' -f1)\" = $w ] && dd if=/tmp/piece of=$T bs=4096 seek=$((i * 16384)) conv=notrunc 2>/dev/null && echo ok; rm -f /tmp/piece" 2>/dev/null | tr -d '\r')
+        [ "$r" = ok ] && break; echo "piece $i: damaged on the way (try $try)"
+    done
+    [ "$r" = ok ] || { echo "$4: INCOMPLETE at piece $i, do not start Android"; exit 1; }
 done
 rm -f "$X/piece"
 got=$("$A" shell "sync; echo 3 > /proc/sys/vm/drop_caches; dd if=$T bs=4096 count=$B 2>/dev/null | sha256sum" 2>/dev/null | cut -d' ' -f1)
