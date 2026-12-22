@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Barebones One UI 9 / Android 17 test build for the Galaxy S21 Ultra (p3s).
+# Only changes needed to boot. No ROM patches, tweaks, debloat or root.
+#
+# usage: build_barebones.sh WORKSPACE STOCK_IMAGES KERNEL_DIR STOCK_BOOT OUTPUT
+# All inputs are read only. OUTPUT must not exist yet.
+set -euo pipefail
+P=$1 STOCK=$2 KERNEL=$3 STOCK_BOOT=$4 OUT=$5
+HERE=$(cd "$(dirname "$0")" && pwd)
+DONOR=$P/firmware/SM-S721B_EUX TGT=$P/firmware/SM-G998B_AUT_HZC2 SEC=$P/rom/security
+export PATH=$P/tools/bin:$PATH:/usr/sbin
+[ ! -e "$OUT" ] || { echo "$OUT already exists"; exit 1; }
+W=$OUT/work; mkdir -p "$W" "$OUT/images"
+say() { echo "[$(date +%T)] $*"; }
+from_stock() { debugfs -R "dump \"$1\" \"$2\"" "$STOCK/system.img" 2>/dev/null; [ -s "$2" ] || { echo "missing in stock: $1"; exit 1; }; }
+
+say "Copying donor system"
+cp -a "$DONOR/system" "$W/system"
+cp "$DONOR/fs_config-system" "$W/fs_config-system"; cp "$DONOR/file_context-system" "$W/file_context-system"
+SYS=$W/system/system EXT=$W/system/system/system_ext
+esc() { sed -E 's/[].[+*?(){}^$|]/\\&/g' <<< "$1"; }
+meta() { # path uid gid mode label
+    echo "$1 $2 $3 $4 capabilities=0x0" >> "$W/fs_config-system"
+    local e; e=$(esc "$1"); [ -n "$e" ]; echo "/$e u:object_r:$5:s0" >> "$W/file_context-system"
+}
+unmeta() { awk -v p="$1" '$1!=p' "$W/fs_config-system" > "$W/t"; mv "$W/t" "$W/fs_config-system"
+    P2="/$(esc "$1")" awk '$1!=ENVIRON["P2"]' "$W/file_context-system" > "$W/t"; mv "$W/t" "$W/file_context-system"; }
+
+say "1. SELinux mapping for the Android 11 vendor"
+M=system/etc/selinux/mapping X=system/system_ext/etc/selinux/mapping
+for f in 30.0.cil 30.0.compat.cil 31.0.cil; do from_stock "/$M/$f" "$W/sys_$f"; from_stock "/$X/$f" "$W/ext_$f"; done
+python3 -I "$HERE/derive_mapping.py" "$W/sys_31.0.cil" "$DONOR/system/$M/31.0.cil" "$W/sys_30.0.cil" "$SYS/etc/selinux/mapping/30.0.cil"
+python3 -I "$HERE/derive_mapping.py" "$W/ext_31.0.cil" "$DONOR/system/$X/31.0.cil" "$W/ext_30.0.cil" "$EXT/etc/selinux/mapping/30.0.cil"
+cp "$W/sys_30.0.compat.cil" "$SYS/etc/selinux/mapping/30.0.compat.cil"
+cp "$W/ext_30.0.compat.cil" "$EXT/etc/selinux/mapping/30.0.compat.cil"
+L1=$(awk '$1 ~ /^\/system\/etc\/selinux\/mapping\/31/{split($2,a,":");print a[3];exit}' "$DONOR/file_context-system")
+L2=$(awk '$1 ~ /^\/system\/system_ext\/etc\/selinux\/mapping\/31/{split($2,a,":");print a[3];exit}' "$DONOR/file_context-system")
+for f in 30.0.cil 30.0.compat.cil; do meta "$M/$f" 0 0 644 "$L1"; meta "$X/$f" 0 0 644 "$L2"; done
+
+say "2. VNDK 30"
+rm "$EXT/apex/com.android.vndk.v34.apex"; unmeta system/system_ext/apex/com.android.vndk.v34.apex
+from_stock /system/system_ext/apex/com.android.vndk.v30.apex "$EXT/apex/com.android.vndk.v30.apex"
+meta system/system_ext/apex/com.android.vndk.v30.apex 0 0 644 system_file
+[ "$(grep -c '<version>34</version>' "$EXT/etc/vintf/manifest.xml")" = 1 ]
+sed -i 's|<version>34</version>|<version>30</version>|' "$EXT/etc/vintf/manifest.xml"
+
+say "3. VINTF matrices for the vendor's level"
+for l in 5 6; do
+    from_stock /system/etc/vintf/compatibility_matrix.$l.xml "$SYS/etc/vintf/compatibility_matrix.$l.xml"
+    meta system/etc/vintf/compatibility_matrix.$l.xml 0 0 644 system_file
+done
+
+say "4. 32-bit libraries, linker and runtime APEX (from the S21 Ultra's own firmware)"
+[ "$(ls "$SYS/lib")" = modules ]
+while IFS= read -r f; do
+    [ "$f" = modules ] && continue   # stock link to a kernel module partition p3s does not have
+    s=$TGT/system/lib/$f d=$SYS/lib/$f; label=system_lib_file; [[ $f == bootstrap* ]] && label=system_bootstrap_lib_file
+    if [ -L "$s" ]; then cp -P "$s" "$d"; meta "system/lib/$f" 0 0 644 $label
+    elif [ -d "$s" ]; then mkdir "$d"; meta "system/lib/$f" 0 0 755 $label
+    else cp "$s" "$d"; meta "system/lib/$f" 0 0 644 $label; fi
+done < <(cd "$TGT/system/lib" && find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort)
+from_stock /system/bin/bootstrap/linker "$SYS/bin/bootstrap/linker"
+meta system/bin/bootstrap/linker 0 2000 755 system_linker_exec
+ln -s /apex/com.android.runtime/bin/linker "$SYS/bin/linker"; meta system/bin/linker 0 2000 755 system_linker_exec
+rm "$SYS/apex/com.android.runtime.apex"
+python3 -I "$HERE/build_runtime_apex.py" "$DONOR/system/system/apex/com.android.runtime.apex" \
+    "$TGT/system/apex/com.android.runtime.apex" "$SYS/apex/com.android.runtime.apex" "$W/runtime" "$P/tools/bin" "$SEC"
+
+say "5. 64-bit app ABI only"
+chmod u+w "$SYS/build.prop"
+printf '%s\n' '' '# p3s barebones: the donor has no 32-bit app runtime' ro.product.cpu.abilist=arm64-v8a \
+    ro.product.cpu.abilist32= ro.product.cpu.abilist64=arm64-v8a >> "$SYS/build.prop"
+
+say "6. Vendor: edit a copy of the stock ext4 image in place"
+blocks() { dumpe2fs -h "$1" 2>/dev/null | awk '/^Block count/{print $3}'; }
+for i in vendor odm; do cp "$STOCK/$i.img" "$OUT/images/$i.img"; truncate -s $(( $(blocks "$STOCK/$i.img") * 4096 )) "$OUT/images/$i.img"; done
+VI=$OUT/images/vendor.img; mkdir "$W/vendor"
+put() { # local_file path_in_vendor uid gid mode label
+    printf 'u:object_r:%s:s0\0' "$6" > "$W/label"
+    debugfs -w -f - "$VI" > "$W/debugfs.log" 2>&1 <<CMD
+rm $2
+write $1 $2
+sif $2 uid $3
+sif $2 gid $4
+sif $2 mode 0100$5
+ea_set -f $W/label $2 security.selinux
+CMD
+    debugfs -R "dump $2 $W/readback" "$VI" 2>/dev/null; cmp "$1" "$W/readback"
+}
+V=$TGT/vendor
+sed 's/^ro.zygote=zygote64_32$/ro.zygote=zygote64/' "$V/default.prop" > "$W/vendor/default.prop"
+grep -qx ro.zygote=zygote64 "$W/vendor/default.prop"
+cp "$V/ueventd.rc" "$W/vendor/ueventd.rc"
+{ cat "$V/etc/selinux/vendor_file_contexts"; printf '\n/dev/ion    u:object_r:ion_device:s0\n'; } > "$W/vendor/vendor_file_contexts"
+sed 's/^init\.svc\.vendor\.wvkprov_server_hal/# duplicate of system_ext: &/' "$V/etc/selinux/vendor_property_contexts" > "$W/vendor/vendor_property_contexts"
+FF=$W/flop_fstab; mkdir "$W/vb"
+python3 -I "$P/tools/bin/unpack_bootimg" --boot_img "$KERNEL/vendor_boot.img" --out "$W/vb" > "$W/vendor_boot.info"
+gzip -dc "$W/vb/vendor_ramdisk" | (cd "$W/vb" && cpio -i --quiet --to-stdout fstab.exynos2100 2>/dev/null || true) > "$FF"
+[ -s "$FF" ] || { gzip -dc "$W/vb/vendor_ramdisk" | (cd "$W/vb" && cpio -i --quiet --to-stdout ./fstab.exynos2100) > "$FF"; }
+{ awk '$2 ~ /^\/(system|vendor|product|odm)$/' "$FF"; awk '!($2 ~ /^\/(system|vendor|product|odm)$/)' "$V/etc/fstab.exynos2100"; } > "$W/vendor/fstab.exynos2100"
+owner() { debugfs -R "stat $1" "$STOCK/vendor.img" 2>/dev/null | awk '/^User:/{print $2,$4}'; }
+label() { debugfs -R "ea_get $1 security.selinux" "$STOCK/vendor.img" 2>/dev/null | grep -oE 'object_r:[a-z0-9_]+' | cut -d: -f2; }
+mode() { debugfs -R "stat $1" "$STOCK/vendor.img" 2>/dev/null | grep -oE 'Mode: +[0-9]+' | grep -oE '[0-7]{3}$'; }
+same() { put "$1" "$2" $(owner "$2") "$(mode "$2")" "$(label "$2")"; }
+same "$W/vendor/default.prop" /default.prop
+same "$W/vendor/vendor_file_contexts" /etc/selinux/vendor_file_contexts
+same "$W/vendor/vendor_property_contexts" /etc/selinux/vendor_property_contexts
+same "$W/vendor/fstab.exynos2100" /etc/fstab.exynos2100
+put "$W/vendor/ueventd.rc" /etc/ueventd.rc 0 0 644 vendor_configs_file
+e2fsck -fn "$VI" > "$W/e2fsck.log" 2>&1 || { cat "$W/e2fsck.log"; exit 1; }
+
+say "7. Boot images"
+mkdir "$W/boot" "$W/boot/r"
+unpack_bootimg --boot_img "$STOCK_BOOT/boot.img" --out "$W/boot" --format mkbootimg -0 > "$W/boot/args"
+gzip -dc "$W/boot/ramdisk" > "$W/boot/r.cpio"; (cd "$W/boot/r" && cpio -id --quiet --no-absolute-filenames < ../r.cpio)
+cp "$FF" "$W/boot/r/fstab.exynos2100"
+mkbootfs "$W/boot/r" | gzip -n > "$W/boot/ramdisk"
+cp "$KERNEL/Image" "$W/boot/kernel"
+xargs -0 -a "$W/boot/args" mkbootimg --output "$OUT/images/boot.img"
+printf SEANDROIDENFORCE >> "$OUT/images/boot.img"
+cp "$KERNEL/vendor_boot.img" "$OUT/images/vendor_boot.img"; cp "$KERNEL/dtbo_p3s.img" "$OUT/images/dtbo.img"
+[ "$(stat -c %s "$OUT/images/boot.img")" -le 67108864 ]
+
+say "8. EROFS system and product"
+mk() { mkfs.erofs -z lz4hc,9 -b 4096 -T 1640995200 --mount-point "$2" --fs-config-file "$4" --file-contexts "$5" "$OUT/images/$1.img" "$3" > "$W/mkfs-$1.log" 2>&1; }
+mk system / "$W/system" "$W/fs_config-system" "$W/file_context-system" & a=$!
+mk product product "$DONOR/product" "$DONOR/fs_config-product" "$DONOR/file_context-product" & b=$!
+wait $a || { tail "$W/mkfs-system.log"; exit 1; }; wait $b || { tail "$W/mkfs-product.log"; exit 1; }
+(cd "$OUT/images" && ls -l && sha256sum *.img > ../SHA256SUMS)
+total=$(cd "$OUT/images" && stat -c %s system.img vendor.img product.img odm.img | paste -sd+ | bc)
+say "Logical partitions: $total of 11739856896 bytes"; [ "$total" -le 11739856896 ]
+say "Images built"
