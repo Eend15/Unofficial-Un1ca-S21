@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="summary">Scherm, apps, schermafbeeldingen</string>
-    <string name="max_rate_summary">Altijd 120 Hz. Verbruikt meer batterij. Werkt alleen met adaptieve vloeiende beweging.</string>
-    <string name="asks_summary">Schakelt Samsungs controle uit die schadelijke apps blokkeert. Laat dit uit als je het niet nodig hebt.</string>
+    <string name="unica_settings_title">UN1CA-instellingen</string>
+    <string name="keywords_unica_settings">UN1CA-instellingen</string>
+    <string name="unica_device_name_title">Toestelnaam</string>
+    <string name="unica_native_blur_title">Live vervaging inschakelen</string>
+    <string name="unica_launcher_anim_type_title">Type animatie van startscherm</string>
     <string name="unica_allow_downgrade_title">Oudere app-versies installeren toestaan</string>
     <string name="unica_allow_sdkbypass_title">Blokkering van verouderde apps uitschakelen</string>
     <string name="unica_asks_title">ASKS uitschakelen</string>
