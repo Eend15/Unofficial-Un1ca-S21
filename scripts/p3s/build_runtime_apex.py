@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Add the 32-bit half of the target's runtime APEX to the donor's runtime APEX.
 
-usage: build_runtime_apex.py DONOR_APEX TARGET_APEX|- OUTPUT WORKDIR TOOLS SECURITY [link=PATH:DESTINATION...]
-With "-" nothing is merged; link= adds symbolic links with the metadata of lib64/libutils.so.
+usage: build_runtime_apex.py DONOR_APEX TARGET_APEX|- OUTPUT WORKDIR TOOLS SECURITY [link=PATH:DESTINATION|file=PATH:LOCALFILE ...]
+With "-" nothing is merged; link= adds symbolic links with the metadata of lib64/libutils.so; file= replaces a file.
 The donor's 64-bit files are kept as they are; an overlap is an error.
 """
 import os, re, shutil, struct, subprocess, sys, zipfile, hashlib
@@ -45,6 +45,9 @@ for (n, r), m in sorted(meta.items()):
         shutil.copyfile(s, d)
     final[r] = m; added += 1
 for l in links:
+    if l.startswith('file='):                       # new contents for a file that exists; owner, mode and label stay
+        r, src = l.removeprefix('file=').split(':'); assert os.path.isfile(f'{tree}/{r}') and os.path.getsize(src), r
+        shutil.copyfile(src, f'{tree}/{r}'); continue
     r, dest = l.removeprefix('link=').split(':')
     if r in final: sys.exit(f'donor already has {r}')
     os.symlink(dest, f'{tree}/{r}'); final[r] = final['lib64/libutils.so']; added += 1
