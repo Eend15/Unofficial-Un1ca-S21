@@ -82,4 +82,5 @@ Build 18 (series 01 to 17): image checks 0 failures, installed, started in 46 s,
 Build 19 (series 01 to 19): image checks 0 failures, installed, started in 84 s (first start of a new build). Three added apps were skipped by an Android 17 allow list; corrected in series 18.
 Build 20 (01 to 20): two builds stopped first, because the framework edit renumbered the dex file and the boot profile could not be kept; the edit was rewritten. Then 0 failures, started in 84 s.
 Build 21 (01 to 21): 0 failures, started in 43 s, SELinux enforcing, main apps open, no crash.
-Known: a phone set up with an early test build keeps "Galaxy S24 FE" as product name, because Android stores it once and protects it. From the code a clean install should read "Galaxy S21 Ultra 5G"; not tested.
+Known: a phone set up with an early test build keeps "Galaxy S24 FE" as product name, because Android stores it once and protects it. A clean install reads "Galaxy S21 Ultra 5G" (tested with build 21).
+Clean install of build 21 (data formatted): first start in 132 s, SELinux enforcing, no crash, setup wizard opens up to the licence page. The rest of the wizard and the first Wi-Fi connection: not yet tested.
