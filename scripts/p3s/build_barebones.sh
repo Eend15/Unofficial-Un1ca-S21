@@ -196,7 +196,7 @@ cp "$KERNEL/vendor_boot.img" "$OUT/images/vendor_boot.img"; cp "$KERNEL/dtbo_p3s
 say "8. EROFS system and product"
 mk() { mkfs.erofs -z lz4hc,9 -b 4096 -T 1640995200 --mount-point "$2" --fs-config-file "$4" --file-contexts "$5" "$OUT/images/$1.img" "$3" > "$W/mkfs-$1.log" 2>&1; }
 mk system / "$W/system" "$W/fs_config-system" "$W/file_context-system" & a=$!
-mk product product "$DONOR/product" "$DONOR/fs_config-product" "$DONOR/file_context-product" & b=$!
+mk product product "${PRODUCT:-$DONOR/product}" "${PRODUCT_META:-$DONOR}/fs_config-product" "${PRODUCT_META:-$DONOR}/file_context-product" & b=$!
 wait $a || { tail "$W/mkfs-system.log"; exit 1; }; wait $b || { tail "$W/mkfs-product.log"; exit 1; }
 (cd "$OUT/images" && ls -l && sha256sum *.img > ../SHA256SUMS)
 total=$(cd "$OUT/images" && stat -c %s system.img vendor.img product.img odm.img | paste -sd+ | bc)
