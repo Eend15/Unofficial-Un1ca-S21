@@ -94,6 +94,10 @@ Fingerprint (build 22): enrolled and used by the owner; the service counts one f
 
 Build 23 (01 to 23): built, 0 verification failures, logical partitions 8,944,844,800 of 11,739,856,896 bytes. NOT installed yet. All UN1CA directories were compared with this table once more. Pass-through charging (`BATTERY_SUPPORT_PASS_THROUGH`) stays on: the Floppy kernel has the driver code in `sec-direct-charger.ko`; the function itself is not tested.
 
-Build 23 was put on the phone as changed blocks (system 76, vendor 1, product 2 pieces of 64 MiB). A first version of series 23 had a separate, plain settings app; the owner rejected it, and UN1CA's own page replaced it. That page is NOT in image 23: it is laid over the system on the running phone and is gone after a restart, until the next system image.
+Build 23 was put on the phone as changed blocks (system 76, vendor 1, product 2 pieces of 64 MiB). A first version of series 23 had a separate, plain settings app; the owner rejected it, and UN1CA's own page replaced it. That page was not in image 23.
 
 Search in the Settings app: "Vulkan" and "downgrade" lead to the UN1CA page (after the index was rebuilt); the word "UN1CA" itself gives no hit, cause not looked into.
+
+Build 24 (01 to 23, 2026-12-24): 0 verification failures, logical partitions 8,944,832,512 of 11,739,856,896 bytes; boot, vendor_boot, dtbo and odm equal to build 23. INSTALLED from OrangeFox (system 40, vendor 1, product 2 pieces), data kept, Android started in 44 s. The UN1CA page and both submenus open from the system itself after the restart, 0 crashes, SELinux enforcing.
+
+Open: the audio service (`android.hardware.audio.service`) logs "ISystemSuspend::getService() failed" twice at start, although the HIDL suspend service is running; modem and GPS locks work. Cause not known yet (permission of the audio domain is the first thing to check).
