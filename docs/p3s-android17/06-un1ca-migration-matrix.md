@@ -30,6 +30,8 @@ PENDING = not evaluated on this donor yet; nothing is claimed about it.
 | platform singlesim, edge_lighting, stock_props; target camera, raw_camera, variants | hex patches and properties | PENDING | PENDING | | |
 | signature | public AOSP platform key accepted through smali | REPLACED (certificate step moved) | REIMPLEMENTED | series 04: one call after `collectCertificatesLI`; private key made on the build PC, never committed | live: re-signed Settings and SystemUI keep the system uid |
 | nfc, ese, uwb | S21 libraries and configs, or smali to switch parts off | not needed | not needed | none: donor services speak to this vendor | NFC on, secure element eSE1 connected, UWB feature present; payments and tags NOT TESTED |
+| _debloat: apps | removes apps, reports and installers | ADAPTED | ADAPTED | series 15: 1.8 GB less. No app installs itself after the first Wi-Fi connection any more: OMCAgent5, PlayAutoInstallConfig, MAPSAgent, AppUpdateCenter and Meta's installer are gone. Kept on purpose: see the file | build 17: 28 apps gone, main apps and Settings open, no crash. NOT TESTED: a first Wi-Fi connection after a clean installation; apps on the phone's own /prism partition (SwiftKey) are not part of this ROM |
+| nfc | chip configuration, antenna position | ADAPTED | ADAPTED | series 16: stock libnfc-nci.conf (the donor's is for another chip), antenna position 1 and its picture in Settings | build 17: the NFC page crashed before and opens now; NFC goes off and on. NOT TESTED: reading a tag, paying |
 | _debloat: dexpreopt | removes all precompiled code and the boot profile | ADAPTED | ADAPTED | with series 06; the boot profile is kept, only its dex checksums change | |
 | (not in UN1CA) 32-bit libbinder | UN1CA donors still ship 32-bit libraries | needed | needed | series 08: 13 service manager command numbers follow Android 17; read from both libraries at build time | live: camera locked up after every recording, now 3 of 3 recordings without a bad frame |
 | __props, _debloat, adb, bluetooth, fmradio, legacy | see `unica/patches` | PENDING | PENDING | | |
@@ -61,3 +63,6 @@ Build 15 (series 01 to 14): image checks 0 failures. Only the vendor image diffe
 after a normal start. Restarting the composer by hand leaves the library with the old resolution and gives false errors; and Android counts
 every restart of the interface as a crash (`rescueparty_warm_reboot`), so tests of this library need a real start. The mounted vendor partition has
 no free space: write a whole image, never copy a file over an existing one.
+
+Build 16 (series 01 to 15): image checks 0 failures, never installed. The first build 17 failed its check because the disk was full; it was thrown away.
+Build 17 (series 01 to 16): image checks 0 failures, installed, started in 47 s, SELinux enforcing, no crash. Only 120HS and 60HS in the refresh rate test.
