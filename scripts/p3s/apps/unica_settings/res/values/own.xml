@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="order">-39999</integer>
+    <string name="summary">Display, apps, screenshots</string>
+    <string name="max_rate_summary">Always 120 Hz. Uses more battery. Needs Adaptive motion smoothness.</string>
+    <string name="asks_summary">Turns off Samsung\'s check that blocks harmful apps. Leave this off unless you need it.</string>
+    <color name="sec_dashboard_layer_color">@android:color/transparent</color>
+</resources>

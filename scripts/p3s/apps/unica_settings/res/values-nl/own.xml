@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary">Scherm, apps, schermafbeeldingen</string>
+    <string name="max_rate_summary">Altijd 120 Hz. Verbruikt meer batterij. Werkt alleen met adaptieve vloeiende beweging.</string>
+    <string name="asks_summary">Schakelt Samsungs controle uit die schadelijke apps blokkeert. Laat dit uit als je het niet nodig hebt.</string>
+    <string name="unica_allow_downgrade_title">Oudere app-versies installeren toestaan</string>
+    <string name="unica_allow_sdkbypass_title">Blokkering van verouderde apps uitschakelen</string>
+    <string name="unica_asks_title">ASKS uitschakelen</string>
+    <string name="unica_boot_sound_title">Opstartgeluid afspelen</string>
+    <string name="unica_dialog_reboot_msg">Start de telefoon opnieuw om de wijziging toe te passen.</string>
+    <string name="unica_dialog_reboot_negative">Niet nu</string>
+    <string name="unica_dialog_reboot_positive">Opnieuw starten</string>
+    <string name="unica_dialog_reboot_title">Opnieuw starten nodig</string>
+    <string name="unica_extra_settings_title">Extra instellingen</string>
+    <string name="unica_max_refresh_rate_title">Hoogste verversingssnelheid afdwingen</string>
+    <string name="unica_rom_version_title">ROM-versie</string>
+    <string name="unica_secure_ss_title">Beveiligde schermafbeeldingen toestaan</string>
+    <string name="unica_ss_detection_title">Detectie van schermopname uitschakelen</string>
+    <string name="unica_ui_settings_title">Weergave</string>
+    <string name="unica_vulkan_summary">Niet stabiel en kan problemen geven.</string>
+    <string name="unica_vulkan_title">Vulkan-weergave gebruiken</string>
+</resources>
