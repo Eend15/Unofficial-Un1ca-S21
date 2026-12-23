@@ -174,6 +174,7 @@ same "$W/vendor/vendor_property_contexts" /etc/selinux/vendor_property_contexts
 same "$W/vendor/fstab.exynos2100" /etc/fstab.exynos2100
 put "$W/vendor/ueventd.rc" /etc/ueventd.rc 0 0 644 vendor_configs_file
 [ ! -s "$W/vendor-edit/libexynosdisplay.so" ] || same "$W/vendor-edit/libexynosdisplay.so" /lib64/libexynosdisplay.so
+if [ -d "$W/vendor-edit/replace" ]; then (cd "$W/vendor-edit/replace" && find . -type f | cut -c2-) > "$W/vendor-edit/list"; while read -r f <&3; do same "$W/vendor-edit/replace$f" "$f"; echo "  * vendor$f"; done 3< "$W/vendor-edit/list"; fi
 # Files of the series for the vendor image (series 17): first make room, then add
 if [ -s "$W/vendor-edit/remove" ]; then while read -r f; do debugfs -w -R "rm /$f" "$VI" > /dev/null 2>&1; debugfs -R "stat /$f" "$VI" 2>&1 | grep -q "not found"; done < "$W/vendor-edit/remove"; fi
 if [ -s "$W/vendor-edit/add" ]; then while read -r f <&3; do d=/$(dirname "$f")
