@@ -173,6 +173,7 @@ same "$W/vendor/vendor_file_contexts" /etc/selinux/vendor_file_contexts
 same "$W/vendor/vendor_property_contexts" /etc/selinux/vendor_property_contexts
 same "$W/vendor/fstab.exynos2100" /etc/fstab.exynos2100
 put "$W/vendor/ueventd.rc" /etc/ueventd.rc 0 0 644 vendor_configs_file
+[ ! -s "$W/vendor-edit/libexynosdisplay.so" ] || same "$W/vendor-edit/libexynosdisplay.so" /lib64/libexynosdisplay.so
 # Samsung's A17 rules for the same software codec service: the Android 11 ones kill it (SIGSYS) under the A17 libc.
 for f in base ext; do f=samsung.software.media.c2-$f-policy; tr -d '\r' < "$DONOR/vendor/etc/seccomp_policy/$f" > "$W/vendor/$f"; same "$W/vendor/$f" "/etc/seccomp_policy/$f"; done
 e2fsck -fn "$VI" > "$W/e2fsck.log" 2>&1 || { cat "$W/e2fsck.log"; exit 1; }

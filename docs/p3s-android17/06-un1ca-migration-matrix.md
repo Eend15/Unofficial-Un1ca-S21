@@ -42,6 +42,7 @@ PENDING = not evaluated on this donor yet; nothing is claimed about it.
 
 | Problem | Known so far | Next check on the phone |
 |---|---|---|
+| Flicker when the adaptive refresh rate changes | Series 14. The panel has two 60 Hz modes: 60HS on the 120 Hz clock and 60NS on its own clock. The display library asked FloppyKernel for a kind of 60 Hz mode that does not exist and got 60NS; below QHD every frame also repeated the resolution, which led back to 60NS. Two instructions of `libexynosdisplay.so` are changed | measured in HD, FHD and QHD: only 120HS and 60HS, no refused frame, no display error, also after screen off and on. Whether the eye still sees anything is for the owner to say |
 | Resolution selector, DPI, quality, flicker | Solved live, series 05. The donor compiled the selector out; its density formula needs the 1440 pixel density | 120 Hz while scrolling and no display driver errors in all three modes; no refresh rate change in 22 s on a still screen; flicker by eye at low brightness is for the user to judge |
 | Full camera | Series 03 and 08. Rear portrait aborted in the donor's blur library; every video recording was followed by "Camera failed" because `media.codec` (32-bit) waited 5 s for a service while holding the frame lock | blur on a person, quality in daylight; Single Take's service crashes only when the camera app is force-stopped while it is connected (donor behaviour) |
 | NPU wakelock | The leak could NOT be reproduced. `npu_run_wlock` is held only while the camera is open and released 5 to 7 s later, also after crashes. The wrong chip models that crashed AI services are replaced (series 03). No kernel change | a night on battery without USB: USB itself keeps the phone awake |
@@ -55,3 +56,8 @@ portrait crash and the camera lock-up after recording.
 Build 11 (series 01 to 08): image checks 0 failures, first boot 62 s, SELinux enforcing, no temporary mounts. Two damaged pieces were caught and sent
 again. Retested: two recordings in a row, rear portrait, photo, WQHD and FHD. Screen off for 45 s: processors at 400 to 1170 MHz, NPU suspended,
 no app wakelock. Series 07 causes no crash; that the new touch policy is really read has not been shown separately.
+
+Build 15 (series 01 to 14): image checks 0 failures. Only the vendor image differs in purpose from build 14; its patched library was tested on the phone
+after a normal start. Restarting the composer by hand leaves the library with the old resolution and gives false errors; and Android counts
+every restart of the interface as a crash (`rescueparty_warm_reboot`), so tests of this library need a real start. The mounted vendor partition has
+no free space: write a whole image, never copy a file over an existing one.
