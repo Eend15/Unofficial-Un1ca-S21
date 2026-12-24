@@ -183,9 +183,10 @@ put "$W/vendor/ueventd.rc" /etc/ueventd.rc 0 0 644 vendor_configs_file
 if [ -d "$W/vendor-edit/replace" ]; then (cd "$W/vendor-edit/replace" && find . -type f | cut -c2-) > "$W/vendor-edit/list"; while read -r f <&3; do same "$W/vendor-edit/replace$f" "$f"; echo "  * vendor$f"; done 3< "$W/vendor-edit/list"; fi
 # Files of the series for the vendor image (series 17): first make room, then add
 if [ -s "$W/vendor-edit/remove" ]; then while read -r f; do debugfs -w -R "rm /$f" "$VI" > /dev/null 2>&1; debugfs -R "stat /$f" "$VI" 2>&1 | grep -q "not found"; done < "$W/vendor-edit/remove"; fi
-if [ -s "$W/vendor-edit/add" ]; then while read -r f <&3; do d=/$(dirname "$f")
-    if debugfs -R "stat $d" "$VI" 2>&1 | grep -q "not found"; then printf 'u:object_r:vendor_configs_file:s0\0' > "$W/label"; printf '%s\n' "mkdir $d" "sif $d mode 040755" "sif $d gid $(owner "$(dirname "$d")" | cut -d' ' -f2)" "ea_set -f $W/label $d security.selinux" | debugfs -w -f - "$VI" > "$W/debugfs.log" 2>&1; fi
-    put "$DONOR/vendor/$f" "/$f" 0 0 644 vendor_configs_file; done 3< "$W/vendor-edit/add"; echo "$(wc -l < "$W/vendor-edit/add") photo model files added"; fi
+if [ -s "$W/vendor-edit/add" ]; then while read -r f <&3; do d=
+    IFS=/ read -r -a parts <<< "$(dirname "$f")"; for q in "${parts[@]}"; do up=${d:-/}; d=$d/$q     # make the folders that are not there yet
+    if debugfs -R "stat $d" "$VI" 2>&1 | grep -q "not found"; then printf 'u:object_r:vendor_configs_file:s0\0' > "$W/label"; printf '%s\n' "mkdir $d" "sif $d mode 040755" "sif $d gid $(debugfs -R "stat $up" "$VI" 2>/dev/null | awk '/^User:/{print $4}')" "ea_set -f $W/label $d security.selinux" | debugfs -w -f - "$VI" > "$W/debugfs.log" 2>&1; fi; done
+    s=$W/vendor-edit/from/$f; [ -f "$s" ] || s=$DONOR/vendor/$f; put "$s" "/$f" 0 0 644 vendor_configs_file; done 3< "$W/vendor-edit/add"; echo "$(wc -l < "$W/vendor-edit/add") model files added"; fi
 # Samsung's A17 rules for the same software codec service: the Android 11 ones kill it (SIGSYS) under the A17 libc.
 for f in base ext; do f=samsung.software.media.c2-$f-policy; tr -d '\r' < "$DONOR/vendor/etc/seccomp_policy/$f" > "$W/vendor/$f"; same "$W/vendor/$f" "/etc/seccomp_policy/$f"; done
 e2fsck -fn "$VI" > "$W/e2fsck.log" 2>&1 || { cat "$W/e2fsck.log"; exit 1; }
