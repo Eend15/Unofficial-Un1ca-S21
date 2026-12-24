@@ -26,6 +26,4 @@
     <string name="unica_hma_summary">Andere apps kunnen de gekozen apps niet zien.</string>
     <string name="unica_hide_dev_title">Ontwikkelaarsstatus verbergen</string>
     <string name="unica_games_spoof_title">Hogere fps in games ontgrendelen</string>
-    <string name="unica_battery_health_title">Batterijgezondheid</string>
-    <string name="unica_battery_health_summary">%1$s · %2$d laadcycli</string>
 </resources>
