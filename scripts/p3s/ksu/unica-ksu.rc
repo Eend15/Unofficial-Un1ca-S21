@@ -1,0 +1,9 @@
+service unica_ksu /system/bin/sh /system/bin/unica-ksu.sh
+    user shell
+    group shell
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start unica_ksu
