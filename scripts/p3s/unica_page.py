@@ -68,7 +68,7 @@ for b, _, fs in os.walk(c):
 for f in glob.glob(mod + '/res/values*/*.xml'):
     d = os.path.basename(os.path.dirname(f)); keep = [m.group(0) for m in re.finditer(r'<(string|color|id) name="[^"]+"(?:\s*/>|>.*?</\1>)', rd(f), re.S) if not drop.search(m.group(0).split('>')[0])]
     if keep: wr('%s/res/%s/unica_%s' % (t, d, os.path.basename(f)), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    ' + '\n    '.join(keep) + '\n</resources>\n')
-wr(t + '/res/values-nl/unica_strings.xml', rd(nl))
+wr(t + '/res/values-nl/unica_strings.xml', rd(nl)); wr(t + '/res/values/unica_own_strings.xml', rd(os.path.dirname(os.path.abspath(nl)) + '/strings.xml'))
 # pictures and pages
 for f in glob.glob(mod + '/res/*/*'):
     r = os.path.relpath(f, mod); d = t + '/' + r
@@ -83,6 +83,9 @@ for f in glob.glob(mod + '/res/*/*'):
         if '<PreferenceScreen ' in q and 'android:key=' not in re.search(r'<PreferenceScreen [^>]*>', q).group(0): q = q.replace('<PreferenceScreen ', '<PreferenceScreen android:key="%s_screen" ' % os.path.basename(f)[:-4], 1); print('screen key', r)
         wr(d, q)
     else: os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copyfile(f, d)
+# our own line on the first page: battery health, opens Samsung's battery page
+me = os.path.dirname(os.path.abspath(nl)); shutil.copyfile(me + '/BatteryHealthPreferenceController.smali', s5 + '/io/mesalabs/unica/settings/BatteryHealthPreferenceController.smali')
+p = t + '/res/xml/unica_top_settings.xml'; q = rd(p); a = re.search(r'\n[^\n]*android:key="unica_device_name"[^\n]*', q).group(0); wr(p, q.replace(a, a + '\n    <Preference android:title="@string/unica_battery_health_title" android:key="unica_battery_health" android:summary="@string/summary_placeholder" android:fragment="com.samsung.android.settings.deviceinfo.batteryinfo.SecBatteryInfoFragment" settings:controller="io.mesalabs.unica.settings.BatteryHealthPreferenceController" />', 1))
 # manifest
 m = rd(mod + '/AndroidManifest.xml'); acts = [x for x in re.findall(r'<activity\b.*?</activity>', m, re.S) ]; print(len(acts), 'activities:', re.findall(r'Settings\$Unica\w+', ' '.join(acts)))
 p = t + '/AndroidManifest.xml'; q = rd(p); assert q.count('</application>') == 1 and acts; wr(p, q.replace('</application>', '\n'.join(acts) + '\n    </application>'))
