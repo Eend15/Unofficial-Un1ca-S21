@@ -1,4 +1,4 @@
-# UN1CA unica/mods/settings (ADAPTED: UN1CA's own page, without the spoofing parts), and wake locks for the old vendor
+# UN1CA unica/mods/settings (ADAPTED: UN1CA's own page; the spoof part works with 31-spoof), and wake locks for the old vendor
 # 1. Wake locks. The Android 11 modem, GPS and sensor services ask for android.system.suspend@1.0; Android 17 only has the AIDL version.
 #    A second copy of the phone's own service offers just that one interface (patch_suspend_hidl.py).
 N=android.system.suspend-hidl-service; from_stock /system/bin/hw/android.system.suspend-service "$W/suspend"

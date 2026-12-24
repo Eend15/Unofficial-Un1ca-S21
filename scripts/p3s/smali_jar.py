@@ -65,6 +65,21 @@ class Smali:
                 if l[0] != '+': h[0].append(l[1:])
                 if l[0] != '-': h[1].append(l[1:])
         flush(); assert n, f; print('patch', os.path.basename(os.path.dirname(f)), os.path.basename(f), n, 'places')
+    def inside(self, c, sig, old, new, locals=0):
+        """Replace old, which occurs once in that method; locals: the least number of local registers the method must have."""
+        t = self.read(c); m = re.findall(r'(?ms)^\.method[^\n]* %s\n.*?^\.end method' % re.escape(sig), t); assert len(m) == 1, (c, sig, len(m))
+        o = '\n' + norm(old) + '\n'; assert m[0].count(o) == 1, (c, sig, m[0].count(o)); r = m[0].replace(o, '\n' + norm(new) + '\n')
+        k = re.search(r'(?m)^\.locals (\d+)$', r); r = r[:k.start(1)] + str(max(locals, int(k.group(1)))) + r[k.end(1):]
+        self.write(c, t.replace(m[0], r)); print('in', c, sig)
+    def new_classes(self, f):
+        """Add the classes that a patch file creates, to the last of the opened dex files."""
+        d = max((x for x in os.listdir(tmp + '/d') if re.fullmatch(r'smali(_classes\d+)?', x)), key=lambda x: int(re.sub(r'\D', '', x) or 1)); n = 0
+        for b in open(f, encoding='utf-8').read().split('\ndiff --git ')[1:]:
+            if '\n--- /dev/null\n' not in b: continue
+            c = re.search(r'(?m)^\+\+\+ b/smali(?:_classes\d+)?/(\S+)\.smali$', b).group(1); p = os.path.join(tmp, 'd', d, c + '.smali'); assert not os.path.exists(p), c
+            os.makedirs(os.path.dirname(p), exist_ok=True); body = b[b.index('\n@@') + 1:].split('\n')[1:]; assert body[0][0] == '+', c
+            open(p, 'w', encoding='utf-8').write(norm('\n'.join(l[1:] for l in body if l[:1] == '+')) + '\n'); self.changed += 1; n += 1; print('new class', c, 'in', d)
+        assert n, f
     def append(self, c, text): self.write(c, self.read(c) + '\n' + norm(text)); print('added to', c)
 with zipfile.ZipFile(src) as z:
     alldex = [i.filename for i in z.infolist() if re.fullmatch(r'classes\d*\.dex', i.filename)]
