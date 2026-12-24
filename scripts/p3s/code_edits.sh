@@ -39,6 +39,8 @@ apply_code_edits() {
             rm "$SYS/etc/boot-image.prof"; mv "$W/t" "$SYS/etc/boot-image.prof"; chmod 644 "$SYS/etc/boot-image.prof"
         elif [ -f "$SYS/$f.prof" ]; then
             if python3 -I "$HERE/remap_profile.py" "$SYS/$f.prof" "$W/t" "$SYS/$f" "$C/${SUM[$f]}"; then rm "$SYS/$f.prof"; mv "$W/t" "$SYS/$f.prof"; chmod 644 "$SYS/$f.prof"
+            # without its profile all of services.jar is compiled: 97 MB of code instead of 4 (builds 26 to 28)
+            elif [ "$f" = framework/services.jar ]; then echo "services.jar.prof cannot be kept"; exit 1
             else rm "$SYS/$f.prof"; echo "system/$f.prof" | drop_paths; fi
         fi
         rm "$SYS/$f"; cp "$C/${SUM[$f]}" "$SYS/$f"; chmod 644 "$SYS/$f"; echo "  * $f"
