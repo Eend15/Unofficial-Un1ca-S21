@@ -27,3 +27,5 @@ XML
 "$BT/zipalign" -f 4 "$O/u.apk" "$O/z.apk"; N=product/overlay/UnicaSafetyCenterOverlay.apk; [ ! -e "$PRODUCT/${N#product/}" ]
 "$BT/apksigner" sign --key "$KEY.pk8" --cert "$KEY.x509.pem" --v4-signing-enabled false --out "$PRODUCT/${N#product/}" "$O/z.apk"; chmod 644 "$PRODUCT/${N#product/}"
 echo "$N 0 0 644 capabilities=0x0" >> "$W/fs_config-product"; echo "/${N%.apk}\\.apk u:object_r:system_file:s0" >> "$W/file_context-product"
+# Samsung's package scanner skips system packages that are not on this list
+L=$SYS/etc/sysconfig/allowed-system-preload-apps.xml; [ "$(grep -c '^</config>' "$L")" = 1 ]; sed 's#^</config>#\t<allowed-system-preload package="io.mesalabs.unica.safetycenter"/>\n&#' "$L" > "$W/t"; mv -f "$W/t" "$L"; chmod 644 "$L"; grep -q '"io.mesalabs.unica.safetycenter"' "$L"
