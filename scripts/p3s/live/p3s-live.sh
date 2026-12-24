@@ -1,5 +1,6 @@
 #!/system/bin/sh
 # p3s test builds only: lay changed system files over the read-only partitions at every start.
+# Never start "boot" from a KernelSU process: the kernel hides mounts made there from ordinary apps, which then read the old files.
 # Files live in an ext4 image on /data: overlayfs refuses f2fs with casefold, and /data is nosuid, which blocks SELinux domains.
 D=/data/local/live IMG=/data/local/live/live.img MNT=/mnt/p3s-live R=/mnt/p3s-live/root FLAG=/metadata/p3s/live-starting
 say() { echo "p3s-live: $*"; echo "p3s-live: $*" > /dev/kmsg; }

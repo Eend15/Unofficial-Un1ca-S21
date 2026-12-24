@@ -27,3 +27,12 @@ removing a file; new files directly in `/system` or in a folder that already has
 Started through a temporary KernelSU hook, not yet through init.rc: overlay APK, new file, `services.jar` (same content) and a
 daemon (`wificond`, own domain kept) active after a restart, enforcing; a marker left behind turned everything off.
 NOT TESTED: start from init.rc, a really broken file, a changed boot class path jar.
+
+## Hidden mounts
+
+The kernel hides mounts made by a process in KernelSU's domain (mount ids from 2000000000) from ordinary apps, uid 10000 and up; they then read the
+original files while root and system processes see the new ones. On build 27 the script was started that way. It must be started in another domain:
+`runcon u:r:su:s0 /system/bin/sh -c '... p3s-live.sh boot'`. From build 28 on init starts it itself, so this does not apply there.
+
+Android remembers the processor type (ABI) of a package. Replacing a package without native libraries by one with them leaves it empty, and the libraries
+are not found. Start once without the package and once with it.
