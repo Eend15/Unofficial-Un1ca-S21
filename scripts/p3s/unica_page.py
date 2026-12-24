@@ -22,6 +22,8 @@ for b, _, fs in os.walk(c):
         p = os.path.join(b, f)
         if skip.search(p): continue
         q = rd(p); bad = re.search(r'Lio/mesalabs/unica/settings/(hma|keybox|pif|spoof)/', q); assert not bad, p
+        # two options only show when UN1CA's framework class exists; here that code is inside an existing class (options_framework.py)
+        q = q.replace('"io.mesalabs.unica.FloatingFeatureHooks"', '"com.samsung.android.feature.SemFloatingFeature"')
         # in this app these four return nothing (UN1CA's code never uses the result)
         q = re.sub(r'(AlertDialog\$Builder;->set(?:Title|Message|PositiveButton|NegativeButton)\([^)]*\))Landroidx/appcompat/app/AlertDialog\$Builder;(?!\s*move-result)', r'\1V', q)
         if f == 'UnicaSettingsFragment$1.smali':      # the menu callback has to answer whether it handled the click
@@ -42,7 +44,10 @@ for f in glob.glob(mod + '/res/*/*'):
         L.insert(at[0] + 1, body.rstrip('\n')); wr(d, '\n'.join(L)); print('changed', r)
     elif r.endswith('.xml'):
         q = '\n'.join(x for x in rd(f).split('\n') if not (drop.search(x) and 'android:key=' in x)); assert not drop.search(q), r
-        q = re.sub(r'(\s*<com\.samsung\.android\.settings\.widget\.SecInsetCategoryPreference />)+(\s*</PreferenceScreen>)', r'\2', q); wr(d, q)
+        q = re.sub(r'(\s*<com\.samsung\.android\.settings\.widget\.SecInsetCategoryPreference />)+(\s*</PreferenceScreen>)', r'\2', q)
+        # the search of this app only lists a page by its own name when the screen has a key
+        if '<PreferenceScreen ' in q and 'android:key=' not in re.search(r'<PreferenceScreen [^>]*>', q).group(0): q = q.replace('<PreferenceScreen ', '<PreferenceScreen android:key="%s_screen" ' % os.path.basename(f)[:-4], 1); print('screen key', r)
+        wr(d, q)
     else: os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copyfile(f, d)
 # manifest
 m = rd(mod + '/AndroidManifest.xml'); acts = [x for x in re.findall(r'<activity\b.*?</activity>', m, re.S) if not re.search(r'Unica(Spoof|HideDev|HMA)', x)]; print(len(acts), 'activities:', re.findall(r'Settings\$Unica\w+', ' '.join(acts)))
