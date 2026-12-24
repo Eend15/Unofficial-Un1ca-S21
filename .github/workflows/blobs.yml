@@ -92,7 +92,7 @@ jobs:
 
       - name: Generate build config
         run: |
-          source ./buildenv.sh a52sxq
+          source ./buildenv.sh p3s
           {
             echo "DEBUG=$DEBUG"
             echo "SRC_DIR=$SRC_DIR"
