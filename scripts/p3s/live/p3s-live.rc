@@ -1,0 +1,17 @@
+# p3s test builds only. "boot" is started from post-fs-data in init.rc, before Android checks and loads its code.
+service p3s_live /system/bin/sh /system/bin/p3s-live.sh boot
+    user root
+    group root system
+    seclabel u:r:p3s_bootwatch:s0
+    disabled
+    oneshot
+
+service p3s_live_done /system/bin/sh /system/bin/p3s-live.sh done
+    user root
+    group root system
+    seclabel u:r:p3s_bootwatch:s0
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start p3s_live_done

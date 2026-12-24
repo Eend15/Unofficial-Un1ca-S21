@@ -117,6 +117,12 @@ if [ "${6:-}" = --bootwatch ]; then
     [ "$(grep -c "^    start ueventd$" "$SYS/etc/init/hw/init.rc")" = 1 ]
     sed -i "s/^    start ueventd$/&\n    start p3s_bootwatch/" "$SYS/etc/init/hw/init.rc"
     sed -i -E "s/^( *reboot_on_failure) reboot,.*/\1 reboot,recovery/" "$SYS"/etc/init/{apexd,netbpfload,netd,vold,hw/init}.rc
+    say "5d. TEST ONLY: files pushed to /data/local/live lie over the system from the next start (live/live_push.sh)"
+    cp "$HERE/live/p3s-live.sh" "$SYS/bin/"; meta system/bin/p3s-live.sh 0 2000 755 system_file
+    cp "$HERE/live/p3s-live.rc" "$SYS/etc/init/"; meta system/etc/init/p3s-live.rc 0 0 644 system_file
+    basename "$OUT" > "$SYS/etc/p3s-build"; meta system/etc/p3s-build 0 0 644 system_file
+    [ "$(grep -c "^    exec_start derive_classpath$" "$SYS/etc/init/hw/init.rc")" = 1 ]
+    sed -i "s/^    exec_start derive_classpath$/    exec_start p3s_live\n&/" "$SYS/etc/init/hw/init.rc"
     if [ -n "${P3S_ADB_KEYS:-}" ]; then
         say "5c. TEST ONLY: root ADB for the PC key in P3S_ADB_KEYS; ADB authentication stays on"
         rm "$W/system/adb_keys"; awk 'NF{print $1" p3s-test-pc"}' "$P3S_ADB_KEYS" > "$W/system/adb_keys"
