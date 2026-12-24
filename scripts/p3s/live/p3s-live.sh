@@ -31,7 +31,8 @@ refresh_cache() {
 }
 bind_one() {
     while mounted "$1"; do umount -l "$1" || return 1; done
-    mount --bind "$R$1" "$1"
+    # read-only like the ROM: next to a writable APK Android wants to write its compiled code, and fails
+    mount --bind "$R$1" "$1" && mount -o remount,bind,ro "$1"
 }
 apply() {
     n=0 bad=0; find $R -type f > $D/list
@@ -45,6 +46,18 @@ apply() {
     done < $D/list
     say "$n files active, $bad problems"
 }
+# Android compiles its own jars before the live files are in place and then refuses the result, because the jars differ: everything in
+# system_server would run uncompiled. So keep a second set, made from the live jars after a start and used from the next start on.
+A=/data/misc/apexdata/com.android.art
+art_key() { find $R/system/framework $R/system_ext/framework -name '*.jar' -exec sha256sum {} + 2>/dev/null | sort > $D/jars
+    [ -s $D/jars ] && { cat $D/jars; build; grep -F com.android.art /apex/apex-info-list.xml; } | sha256sum | cut -c1-64; }
+art_use() { k=$(art_key); [ -n "$k" ] && [ "$(cat $A/p3s-live/key 2>/dev/null)" = "$k" ] && mount --bind $A/p3s-live $A/dalvik-cache && say "compiled code of the live files is used"; }
+art_make() { k=$(art_key); [ -n "$k" ] || { rm -rf $A/p3s-live; return; }; [ "$(cat $A/p3s-live/key 2>/dev/null)" = "$k" ] && return
+    mounted $A/dalvik-cache && umount -l $A/dalvik-cache; rm -rf $A/p3s-live; export $(tr '\0' '\n' < /proc/$(pidof zygote64)/environ | grep CLASSPATH= )
+    /apex/com.android.art/bin/odrefresh --dalvik-cache=p3s-live --force-compile > /dev/null 2>&1; rc=$?
+    [ $rc = 80 ] && [ -s $A/p3s-live/arm64/boot.oat ] && echo "$k" > $A/p3s-live/key || { rm -rf $A/p3s-live; say "ERROR compiling the live jars: $rc"; return; }
+    say "live jars compiled, used from the next start"; }
+
 case $1 in
 boot)
     [ -f $IMG ] && ! mounted $MNT || exit 0
@@ -53,9 +66,10 @@ boot)
     open_img || die "cannot open $IMG"
     if [ "$(cat $MNT/build)" != "$(build)" ]; then echo "other build" > $D/off; refresh_cache off; say "made for another build: off"; exit 0; fi
     mkdir -p /metadata/p3s; echo 1 > $FLAG; sync
-    apply; refresh_cache "$(find $R -type f -exec stat -c '%n %s %Y' {} + | sort | sha256sum)" ;;
+    apply; art_use; refresh_cache "$(find $R -type f -exec stat -c '%n %s %Y' {} + | sort | sha256sum)" ;;
 done) # the start succeeded
-    [ -e $FLAG ] || exit 0; sleep "${P3S_WAIT:-30}"; rm -f $FLAG; sync; say "start finished, live files stay on" ;;
+    [ -e $FLAG ] || exit 0; sleep "${P3S_WAIT:-30}"; rm -f $FLAG; sync; say "start finished, live files stay on"; art_make ;;
+art) art_make ;; # compile the live system jars now
 add) # add FILE TARGET [CONTEXT]; active after the next start, or at once with "now"
     i=$2 t=$3 n=$MNT/new; [ -f "$i" ] || die "no file $i"; case $t in /system/*|/system_ext/*|/product/*|/vendor/*|/odm/*) ;; *) die "not a system path: $t";; esac
     p=${t%/*}; q=$p; while [ ! -d "$q" ]; do q=${q%/*}; done
@@ -75,5 +89,5 @@ off) mkdir -p $D; echo asked > $D/off; say "off from the next start" ;;
 clear) open_img && rm -rf "${R:?}" && mkdir $R && build > $MNT/build; rm -f $D/off $FLAG; sync; say "all stored files removed, active until the next start" ;;
 list) [ -e $D/off ] && echo "OFF: $(cat $D/off)"; open_img || { echo "nothing stored"; exit 0; }
     find $R -type f | while read -r f; do f=${f#$R}; [ "$(stat -c %d:%i "$f" 2>/dev/null)" = "$(stat -c %d:%i "$R$f")" ] && s=active || s=waiting; echo "$s $f"; done ;;
-*) echo "usage: p3s-live.sh boot|done|add|now|rm|on|off|clear|list"; exit 2 ;;
+*) echo "usage: p3s-live.sh boot|done|add|now|rm|on|off|clear|list|art"; exit 2 ;;
 esac

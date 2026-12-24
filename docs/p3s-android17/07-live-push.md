@@ -9,8 +9,8 @@ Part of `--bootwatch`; leave it out of a release build.
 ## How it works
 
 - Files go to an ext4 image, `/data/local/live/live.img` (6 GB, takes only the space used).
-- `p3s-live.sh boot` runs in post-fs-data, before ART checks the code: existing files get a bind mount,
-  new files an overlay on their folder. Owner, mode and SELinux label are copied from the file replaced.
+- `p3s-live.sh boot` runs in post-fs-data: existing files get a read-only bind mount (next to a writable APK Android wants to write
+  compiled code, and fails), new files an overlay on their folder. Owner, mode and SELinux label are copied from the file replaced.
 - The image has the label `vold_data_file`, which the policy already lets the kernel read. The script runs in the
   permissive test domain `p3s_bootwatch`; all other domains stay enforcing.
 - The marker `/metadata/p3s/live-starting` is removed 30 s after a finished start. If it is still there at the next start,
@@ -36,3 +36,10 @@ original files while root and system processes see the new ones. On build 27 the
 
 Android remembers the processor type (ABI) of a package. Replacing a package without native libraries by one with them leaves it empty, and the libraries
 are not found. Start once without the package and once with it.
+
+## Compiled code of the system jars
+
+Android (`odsign`, `odrefresh`) checks and compiles framework and `services.jar` BEFORE the live files are in place. Its result then does not match the live jars:
+zygote says "dex file checksum ... does not match" and Android runs without compiled system code, slow and without any other sign. `p3s-live.sh done`
+therefore compiles a second set after a start (`odrefresh --dalvik-cache=p3s-live`, 17 s) and `boot` uses it from the next start on, as long as its key (live
+jars, build, ART version) is right. `p3s-live.sh art` does it at once. Check: `/proc/$(pidof system_server)/maps` must list `services.jar@classes.odex`.
