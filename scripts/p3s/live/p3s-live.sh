@@ -18,6 +18,8 @@ open_img() {
     chmod 600 $IMG && chcon u:object_r:vold_data_file:s0 $IMG && mkdir -p $MNT && mount -t ext4 -o loop,noatime $IMG $MNT && return 0
     losetup -j $IMG | while IFS=: read -r l x; do losetup -d "$l"; done; return 1
 }
+# making the single files read-only makes the whole image read-only until the next start
+writable() { open_img && mount -o remount,rw $MNT; }
 create_img() {
     mkdir -p $D; chmod 700 $D; [ -f $IMG ] && return 0
     truncate -s 6G $IMG.new && mke2fs -q -t ext4 -m 0 $IMG.new > /dev/null && mv $IMG.new $IMG || die "cannot create $IMG"
@@ -75,7 +77,7 @@ add) # add FILE TARGET [CONTEXT]; active after the next start, or at once with "
     p=${t%/*}; q=$p; while [ ! -d "$q" ]; do q=${q%/*}; done
     [ "$(readlink -f "$q")" = "$q" ] || die "use the real path: $(readlink -f "$q")${p#$q}/${t##*/}"
     [ ! -L "$t" ] || die "use the real path: $(readlink -f "$t")"
-    create_img; open_img || die "cannot open $IMG"
+    create_img; writable || die "cannot open $IMG"
     [ "$(cat $MNT/build)" = "$(build)" ] || die "the stored files are for another build: clear first"
     # same owner, mode and label as the folders and the file it replaces
     c=; IFS=/; for x in ${p#/}; do c=$c/$x; [ -d "$R$c" ] || mkdir "$R$c"; [ -d "$c" ] && l=$c; like "$l" "$R$c" || die "attributes of $c"; done; unset IFS
@@ -83,10 +85,10 @@ add) # add FILE TARGET [CONTEXT]; active after the next start, or at once with "
     if [ -f "$t" ]; then like "$t" $n; else chown 0:0 $n && chmod 644 $n && chcon "${4:-$(stat -c %C "$q")}" $n; fi || die "attributes"
     mv $n "$R$t"; sync; sha256sum < "$R$t" | cut -c1-64 ;;
 now) open_img || die "nothing stored"; [ -f "$R$2" ] && [ -f "$2" ] || die "only a file that exists can be active at once"; bind_one "$2" && say "active: $2" ;;
-rm) open_img; [ -f "$R$2" ] || die "not stored: $2"; rm "$R$2"; sync; say "removed $2, active until the next start" ;;
+rm) writable; [ -f "$R$2" ] || die "not stored: $2"; rm "$R$2"; sync; say "removed $2, active until the next start" ;;
 on) rm -f $D/off $FLAG; say "on from the next start" ;;
 off) mkdir -p $D; echo asked > $D/off; say "off from the next start" ;;
-clear) open_img && rm -rf "${R:?}" && mkdir $R && build > $MNT/build; rm -f $D/off $FLAG; sync; say "all stored files removed, active until the next start" ;;
+clear) writable && rm -rf "${R:?}" && mkdir $R && build > $MNT/build; rm -f $D/off $FLAG; sync; say "all stored files removed, active until the next start" ;;
 list) [ -e $D/off ] && echo "OFF: $(cat $D/off)"; open_img || { echo "nothing stored"; exit 0; }
     find $R -type f | while read -r f; do f=${f#$R}; [ "$(stat -c %d:%i "$f" 2>/dev/null)" = "$(stat -c %d:%i "$R$f")" ] && s=active || s=waiting; echo "$s $f"; done ;;
 *) echo "usage: p3s-live.sh boot|done|add|now|rm|on|off|clear|list|art"; exit 2 ;;
