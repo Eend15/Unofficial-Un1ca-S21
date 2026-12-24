@@ -27,13 +27,13 @@ apply_code_edits() {
     }
     declare -A SUM=(); local n=0
     for f in "${!EDITS[@]}"; do
-        SUM[$f]=$(cat "$SYS/$f" ${EDITS[$f]//,/ } "$HERE/smali_jar.py" "$HERE/patch_corerune.py" "$P3S_KEY.x509.pem" <(echo "${RUNES[$f]:-}") | sha256sum | cut -c1-32)
+        SUM[$f]=$(cat "$SYS/$f" ${EDITS[$f]//,/ } "$HERE"/patches/*/*.patch "$HERE/smali_jar.py" "$HERE/patch_corerune.py" "$P3S_KEY.x509.pem" <(echo "${RUNES[$f]:-}") | sha256sum | cut -c1-32)
         [ -f "$C/${SUM[$f]}" ] && { echo "  = $f (unchanged edits)"; continue; }
         one "$f" "$C/${SUM[$f]}" > "$W/code-$(basename "$f").log" 2>&1 & n=$((n+1)); [ $((n%2)) = 0 ] && wait
     done; wait
     for f in "${!EDITS[@]}"; do [ -f "$C/${SUM[$f]}" ] || { echo "edit failed: $f"; cat "$W/code-$(basename "$f").log"; exit 1; }; done
     for f in "${!EDITS[@]}"; do
-        if [ "$f" = framework/framework.jar ]; then
+        if [ "$f" = framework/framework.jar ] || [ "$f" = framework/knoxsdk.jar ]; then
             # boot-image.bprof has no checksums and stays as it is
             python3 -I "$HERE/remap_profile.py" "$SYS/etc/boot-image.prof" "$W/t" "$SYS/$f" "$C/${SUM[$f]}" || { echo "boot-image.prof cannot be kept"; exit 1; }
             rm "$SYS/etc/boot-image.prof"; mv "$W/t" "$SYS/etc/boot-image.prof"; chmod 644 "$SYS/etc/boot-image.prof"

@@ -37,6 +37,34 @@ class Smali:
         assert len(m) == 1, (c, sig, len(m))
         t = re.sub(r'(?ms)^(\.method[^\n]* %s)\n.*?^\.end method' % re.escape(sig), lambda k: k.group(1) + '\n' + norm(body) + '\n.end method', t)
         self.write(c, t); print('method', c, sig)
+    def stub(self, c, sig, value, keep=False):
+        """The method returns at once: value 0, -1 ... or None (null / nothing). keep: the old code stays behind it, unused, so that no
+        method loses its last mention in this dex file; boot-image.prof counts them by number."""
+        t = self.read(c); m = re.findall(r'(?ms)^(\.method[^\n]* %s)\n(.*?)^\.end method' % re.escape(sig), t); assert len(m) == 1, (c, sig, len(m))
+        r = sig[sig.index(')') + 1:]; assert r not in 'JD' and (value is None or r in 'ZIBSC'), (sig, value)
+        code = 'return-void' if r == 'V' else 'const/4 v0, %s\n%s v0' % ('-0x1' if value == -1 else '0x%x' % (value or 0), 'return-object' if r[0] in 'L[' else 'return')
+        k = re.match(r'\.locals (\d+)\n', m[0][1]); native = ' native ' in m[0][0] + ' '; assert k or native, (c, sig)
+        body = '.locals %d\n%s' % (max(1, int(k.group(1))) if k and keep else 1, code) + ('\n' + m[0][1][k.end():].strip('\n') if k and keep else '')
+        old = m[0][0] + '\n' + m[0][1] + '.end method'; assert t.count(old) == 1
+        self.write(c, t.replace(old, m[0][0].replace(' native ', ' ') + '\n' + norm(body) + '\n.end method')); print('stub', c, sig, value)
+    def patch(self, f, **words):
+        """Apply a unified diff to smali. Every hunk must fit exactly once; words: text to exchange in the diff first (old=(old, new))."""
+        t = open(f, encoding='utf-8').read()
+        for a, b in words.values(): assert t.count(a) == 1, (f, a, t.count(a)); t = t.replace(a, b)
+        c, h, n = None, None, 0
+        def flush():
+            nonlocal h, n
+            if h: self.replace(c, '\n'.join(h[0]), '\n'.join(h[1])); n += 1
+            h = None
+        for l in t.split('\n'):
+            if l.startswith(('diff ', '--- ')): flush()
+            elif l.startswith('+++ '): flush(); c = re.fullmatch(r'\+\+\+ b/smali(?:_classes\d+)?/(\S+)\.smali', l).group(1)
+            elif l.startswith('@@'): flush(); h = ([], [])
+            elif h is not None and l:
+                assert l[0] in ' +-', (f, l)
+                if l[0] != '+': h[0].append(l[1:])
+                if l[0] != '-': h[1].append(l[1:])
+        flush(); assert n, f; print('patch', os.path.basename(os.path.dirname(f)), os.path.basename(f), n, 'places')
     def append(self, c, text): self.write(c, self.read(c) + '\n' + norm(text)); print('added to', c)
 with zipfile.ZipFile(src) as z:
     alldex = [i.filename for i in z.infolist() if re.fullmatch(r'classes\d*\.dex', i.filename)]
