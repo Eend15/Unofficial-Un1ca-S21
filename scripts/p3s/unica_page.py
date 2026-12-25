@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put UN1CA's own settings page (unica/mods/settings/SecSettings.apk) into Samsung's Settings app.
 usage: unica_page.py IN.apk OUT.apk MOD_DIR NL_STRINGS FRAMEWORK_APKS(comma) WORK KEYPREFIX      env: APKTOOL, BUILD_TOOLS
-Left out: Google Photos (always). Keybox + Play Integrity are kept when RESTORE_KEYBOX/RESTORE_PIF is set, once their framework/services backing (series 44-pif.sh / 45-keybox.sh) applies cleanly; off by default until then.
+Left out: Google Photos (always). Play Integrity is in (backing: 44-pif.sh). Keybox is kept only when RESTORE_KEYBOX is set (45-keybox.sh), since its framework backing is not finished yet.
 Samsung's code (dex files) is copied unchanged; UN1CA's code goes into a new dex file."""
 import glob, os, re, shutil, subprocess, sys
 src, out, mod, nl, fws, w, key = sys.argv[1:]; bt = os.environ['BUILD_TOOLS']; A = ['java', '-Xmx6g', '-jar', os.environ['APKTOOL']]
@@ -13,10 +13,10 @@ def wr(p, t): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encod
 fw, t = w + '/fw', w + '/t'; os.makedirs(fw)
 for f in fws.split(','): run(*A, 'if', '-p', fw, f)
 run(*A, 'd', '-s', '-f', '-p', fw, '-j', '8', '-o', t, src)
-# Which spoof parts stay OUT of the page. keybox/pif are kept when RESTORE_KEYBOX/RESTORE_PIF is set — once
-# their framework/services backing applies cleanly (series 44-pif.sh / 45-keybox.sh). Until then they stay out
-# so the page never references a controller whose backing class is missing. gphotos has no flag: always out.
-OUT = [x for x in ('keybox', 'pif', 'gphotos') if not os.environ.get('RESTORE_' + x.upper())]
+# Which spoof parts stay OUT of the page. pif is restored (44-pif.sh builds its backing), so it is kept.
+# keybox is kept only when RESTORE_KEYBOX is set (45-keybox.sh); its backing is not finished yet, so by default
+# it stays out, and the page never references a controller whose backing class is missing. gphotos: always out.
+OUT = ['gphotos'] + (['keybox'] if not os.environ.get('RESTORE_KEYBOX') else [])
 SG = [x for x in OUT if x in ('keybox', 'pif')]        # settings-smali dirs to skip for the parts left out
 drop = re.compile(r'unica_(%s)' % '|'.join(OUT)) if OUT else re.compile(r'(?!)')   # (?!) matches nothing
 # code

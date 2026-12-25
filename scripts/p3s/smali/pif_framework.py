@@ -33,5 +33,9 @@ def edit(s):
         s.inside(n, sig, 'return-object p0',
                  'invoke-static {%s}, L%sPlayIntegrityHooks;->setProps(Landroid/content/Context;)V\n    return-object p0' % (ctx, I),
                  locals=2)
-    # shouldBlockKeyAttestation() is left as UN1CA wrote it: it returns false once a keybox is defined
-    # (45-keybox.sh adds KeyboxImitationHooks), so real attestation flows through the imitation keybox.
+    # shouldBlockKeyAttestation()'s real body references the keybox classes (KeyProviderManager etc.). When
+    # keybox is not applied, replace it with `return true` (block key attestation -> Basic-integrity fallback),
+    # which also drops that dangling reference. Matches UN1CA's customize.sh. When 45-keybox.sh is enabled, keep
+    # the real body so attestation flows through the imitation keybox.
+    if not os.environ.get('RESTORE_KEYBOX'):
+        s.stub(I + 'PlayIntegrityHooks', 'shouldBlockKeyAttestation()Z', 1)

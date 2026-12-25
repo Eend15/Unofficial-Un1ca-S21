@@ -1,17 +1,26 @@
-# UN1CA mods/pif: Play Integrity Fix, services part. Hunks into ActivityTaskManagerService so the system
-# knows the GMS/DroidGuard process and lets PlayIntegrityHooks (in framework.jar) spoof it. No new classes.
-import os, tempfile
-# VERIFY at first build: ActivityTaskManagerService is smali_classes2 upstream. s.patch aborts loudly if a
-# hunk does not match the port's services.jar (same S21U baseline, so expected to match).
+# UN1CA mods/pif: Play Integrity Fix, services part. Lets the GMS/DroidGuard process read the task stack so
+# PlayIntegrityHooks (framework.jar) can skip spoofing while a Google sign-in activity is on top.
+# UN1CA ships this as a line-numbered diff that also renumbers a cascade of :cond_N labels. That renumbering
+# is only needed because the diff inserts a label named :cond_0 that collides with existing ones. Here we
+# insert a uniquely named label instead, so the two functional edits stand alone and no label is renumbered.
 DEX = ['classes2.dex']
-PATCH = os.path.dirname(os.path.dirname(os.path.realpath(__file__))) + '/patches/spoof/pif-services.patch'
+C = 'com/android/server/wm/ActivityTaskManagerService'
+_FQ = 'Lcom/android/server/wm/ActivityTaskManagerService;'
 
-def _mods_only(patch):
-    t = open(patch, encoding='utf-8').read(); head, *secs = t.split('\ndiff --git ')
-    keep = [x for x in secs if '\n--- /dev/null\n' not in ('\n' + x)]
-    body = ('\ndiff --git '.join([''] + keep)).lstrip('\n')
-    fd, p = tempfile.mkstemp(suffix='.patch', dir=os.environ.get('P3S_TMP')); os.close(fd)
-    open(p, 'w', encoding='utf-8').write(body + '\n'); return p
+def _wrap(s, sig, name, label):
+    # Guard enforceTaskPermission("name()") with PlayIntegrityHooks.shouldBypassTaskPermission(mContext).
+    old = ('const-string/jumbo v0, "%s()"\n'
+           'invoke-static {v0}, %s->enforceTaskPermission(Ljava/lang/String;)V' % (name, _FQ))
+    new = ('iget-object v0, p0, %s->mContext:Landroid/content/Context;\n'
+           'invoke-static {v0}, Lio/mesalabs/unica/PlayIntegrityHooks;->shouldBypassTaskPermission(Landroid/content/Context;)Z\n'
+           'move-result v0\n'
+           'if-nez v0, :%s\n'
+           '%s\n'
+           ':%s' % (_FQ, label, old, label))
+    s.inside(C, sig, old, new)
 
 def edit(s):
-    s.patch(_mods_only(PATCH))
+    _wrap(s, 'getFocusedRootTaskInfo()Landroid/app/ActivityTaskManager$RootTaskInfo;',
+          'getFocusedRootTaskInfo', 'unica_bypass_focused')
+    _wrap(s, 'registerTaskStackListener(Landroid/app/ITaskStackListener;)V',
+          'registerTaskStackListener', 'unica_bypass_rtsl')

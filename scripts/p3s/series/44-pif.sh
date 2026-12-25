@@ -2,12 +2,9 @@
 # PIF card of the Spoof page: enable toggle, Update, Import custom props. The page itself comes from 23-options.
 # Classes + hooks: smali/pif_framework.py (framework.jar) and smali/pif_services.py (services.jar).
 # Props live in persist.sys.pif.* system properties, set by the Update/Import actions in SecSettings;
-# the enable flag is persist.sys.unica.pif.
-# Opt-in while the backing is finished: pif_framework.py validates clean against this port's framework.jar;
-# pif_services.py still needs its ActivityTaskManagerService hunks adapted (label/register drift). Gated so a
-# normal build stays clean until then.
-[ "${RESTORE_PIF:-}" ] || return 0
-
+# the enable flag is persist.sys.unica.pif (off until the user turns it on in the page).
+# Both patchers validate clean against this port's framework.jar / services.jar. pif_framework.py stubs
+# shouldBlockKeyAttestation while keybox is off (RESTORE_KEYBOX unset); 45-keybox.sh flips that.
 edit_code framework/framework.jar pif_framework.py
 edit_code framework/services.jar pif_services.py
 
