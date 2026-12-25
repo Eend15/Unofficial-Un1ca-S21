@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">
+    <home>
+        <appwidget className="com.sec.android.daemonapp.appwidget.WeatherAppWidget2x1" packageName="com.sec.android.daemonapp" screen="0" spanX="2" spanY="2" x="1" y="2" />
+        <favorite className="com.sec.android.app.samsungapps.SamsungAppsMainActivity" packageName="com.sec.android.app.samsungapps" screen="0" x="0" y="5" />
+        <favorite className="com.samsung.android.gallery.app.activity.GalleryActivity" packageName="com.sec.android.gallery3d" screen="0" x="1" y="5" />
+        <favorite className="com.android.vending.AssetBrowserActivity" packageName="com.android.vending" screen="0" x="2" y="5" />
+        <folder screen="0" title="Google" x="3" y="5">
+            <favorite className="com.google.android.googlequicksearchbox.SearchActivity" packageName="com.google.android.googlequicksearchbox" screen="0" />
+            <favorite className="com.google.android.apps.chrome.Main" packageName="com.android.chrome" screen="1" />
+        </folder>
+    </home>
+    <hotseat launcher:refPackageName="">
+        <favorite className="com.samsung.android.dialer.DialtactsActivity" packageName="com.samsung.android.dialer" screen="0" />
+        <favorite className="com.google.android.apps.messaging.ui.ConversationListActivity" packageName="com.google.android.apps.messaging" screen="1" />
+        <favorite className="com.sec.android.app.camera.Camera" packageName="com.sec.android.app.camera" screen="2" />
+    </hotseat>
+</favorites>
