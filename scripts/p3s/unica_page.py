@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put UN1CA's own settings page (unica/mods/settings/SecSettings.apk) into Samsung's Settings app.
 usage: unica_page.py IN.apk OUT.apk MOD_DIR NL_STRINGS FRAMEWORK_APKS(comma) WORK KEYPREFIX      env: APKTOOL, BUILD_TOOLS
-Left out: keybox, Play Integrity and Google Photos, which hand forged proof about the phone to a service. The rest of the spoof page is in.
+Left out: Google Photos. Keybox (hardware attestation) and Play Integrity Fix are in; their framework/services backing is built by series 44-pif.sh / 45-keybox.sh.
 Samsung's code (dex files) is copied unchanged; UN1CA's code goes into a new dex file."""
 import glob, os, re, shutil, subprocess, sys
 src, out, mod, nl, fws, w, key = sys.argv[1:]; bt = os.environ['BUILD_TOOLS']; A = ['java', '-Xmx6g', '-jar', os.environ['APKTOOL']]
@@ -13,9 +13,13 @@ def wr(p, t): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encod
 fw, t = w + '/fw', w + '/t'; os.makedirs(fw)
 for f in fws.split(','): run(*A, 'if', '-p', fw, f)
 run(*A, 'd', '-s', '-f', '-p', fw, '-j', '8', '-o', t, src)
-drop = re.compile(r'unica_(keybox|pif|gphotos)')
+# Which spoof parts stay OUT of the page. keybox + pif are restored (series 44-pif.sh / 45-keybox.sh build
+# their framework/services backing); only Google Photos stays out.
+OUT = ['gphotos']
+SG = [x for x in OUT if x in ('keybox', 'pif')]        # settings-smali dirs to skip for the parts left out
+drop = re.compile(r'unica_(%s)' % '|'.join(OUT)) if OUT else re.compile(r'(?!)')   # (?!) matches nothing
 # code
-n = len(glob.glob(t + '/classes*.dex')); s5 = '%s/smali_classes%d' % (t, n + 1); c = mod + '/smali_classes4'; skip = re.compile(r'/(keybox|pif|search)/|/GooglePhotos')
+n = len(glob.glob(t + '/classes*.dex')); s5 = '%s/smali_classes%d' % (t, n + 1); c = mod + '/smali_classes4'; skip = re.compile(r'/(%s)/|/GooglePhotos' % '|'.join(SG + ['search']))
 # these start switched off (the framework side has the same default: spoof_framework.py)
 SWITCH = '''invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->getLayoutInflater()Landroid/view/LayoutInflater;
     move-result-object p1
@@ -46,8 +50,8 @@ for b, _, fs in os.walk(c):
         p = os.path.join(b, f)
         if skip.search(p): continue
         q = rd(p)
-        if f == 'SpoofSettingsFragment.smali':        # the two controllers it makes itself belong to parts that are left out
-            q, z = re.subn(r'(?s)new-instance v1, Lio/mesalabs/unica/settings/(?:keybox|pif)/.*?invoke-virtual \{v0, v1\}, Ljava/util/ArrayList;->add\(Ljava/lang/Object;\)Z\n', '', q); assert z == 2, z
+        if f == 'SpoofSettingsFragment.smali' and SG:  # drop only the controllers it makes for parts still left out
+            q, z = re.subn(r'(?s)new-instance v1, Lio/mesalabs/unica/settings/(?:%s)/.*?invoke-virtual \{v0, v1\}, Ljava/util/ArrayList;->add\(Ljava/lang/Object;\)Z\n' % '|'.join(SG), '', q); assert z == len(SG), (z, SG)
         if f in ('HideMyApplistFragment$$ExternalSyntheticLambda0.smali', 'HideDeveloperStatusFragment$$ExternalSyntheticLambda0.smali'):
             u = re.findall(r'(?m)^ *iget (v\d+), v\d+, Landroid/content/pm/ApplicationInfo;->uid:I$', q); assert len(u) == 1, (f, u)   # Android 17 wants the user, not the app
             a = re.search(r'(?m)^ *iget %s, v\d+, Landroid/content/pm/ApplicationInfo;->uid:I\n' % u[0], q); q = q[:a.end()] + '\n    invoke-static {%s}, Landroid/os/UserHandle;->getUserId(I)I\n\n    move-result %s\n' % (u[0], u[0]) + q[a.end():]
@@ -55,7 +59,8 @@ for b, _, fs in os.walk(c):
             q, z = re.subn(r'invoke-virtual \{p0\}, Landroidx/fragment/app/Fragment;->getActivity\(\)[^\n]*\s+move-result-object p1\s+check-cast p1, Lcom/android/settings/SettingsActivity;\s+iget-object p1, p1, Lcom/android/settings/SettingsActivity;->mMainSwitch:[^\n]*\n',
                 lambda m: SWITCH.replace('PAGE', re.search(r'(?m)^\.class .*(L\S+;)$', q).group(1)), q); assert z == 1, (f, z)
         for o, z in OFF.get(f, ()): assert len(re.findall(o, q)) == z, (f, o); q = re.sub(o, r'\g<1>0x0', q)
-        bad = re.search(r'Lio/mesalabs/unica/settings/(keybox|pif)/', q); assert not bad, p
+        if SG:
+            bad = re.search(r'Lio/mesalabs/unica/settings/(%s)/' % '|'.join(SG), q); assert not bad, p
         # two options only show when UN1CA's framework class exists; here that code is inside an existing class (options_framework.py)
         q = q.replace('"io.mesalabs.unica.FloatingFeatureHooks"', '"com.samsung.android.feature.SemFloatingFeature"')
         # in this app these four return nothing (UN1CA's code never uses the result)
