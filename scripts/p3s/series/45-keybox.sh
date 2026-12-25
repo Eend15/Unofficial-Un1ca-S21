@@ -4,6 +4,10 @@
 # runtime in Settings.Secure "unica_keybox_data"; the enable flag/status is persist.sys.unica.keybox.
 # The user supplies their own Google-signed keybox XML (Import); nothing is shipped here.
 # Works with 44-pif.sh: PlayIntegrityHooks lets the imitation keybox answer key attestation (DEVICE/STRONG).
+# Opt-in while the backing is finished: new classes + KeyStore2 hooks apply, but the IKeystore*$Stub$Proxy
+# hunks need per-method scoping (non-unique anchors under smali_jar's line-agnostic patch). Gated until then.
+[ "${RESTORE_KEYBOX:-}" ] || return 0
+
 edit_code framework/framework.jar keybox_framework.py
 
 # Enable flag off by default (user turns it on in the page after importing a keybox).

@@ -3,6 +3,11 @@
 # Classes + hooks: smali/pif_framework.py (framework.jar) and smali/pif_services.py (services.jar).
 # Props live in persist.sys.pif.* system properties, set by the Update/Import actions in SecSettings;
 # the enable flag is persist.sys.unica.pif.
+# Opt-in while the backing is finished: pif_framework.py validates clean against this port's framework.jar;
+# pif_services.py still needs its ActivityTaskManagerService hunks adapted (label/register drift). Gated so a
+# normal build stays clean until then.
+[ "${RESTORE_PIF:-}" ] || return 0
+
 edit_code framework/framework.jar pif_framework.py
 edit_code framework/services.jar pif_services.py
 

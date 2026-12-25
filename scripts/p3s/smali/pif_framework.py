@@ -5,9 +5,10 @@
 # When keybox is NOT enabled (RESTORE_KEYBOX unset), key attestation is blocked (fall back to Basic);
 # with keybox enabled, real attestation flows through the imitation keybox.
 import os, re, tempfile
-# VERIFY at first build: AndroidKeyStoreSpi lives in smali_classes3 upstream; if the hunk/new-class dex does
-# not resolve, s.patch/new_classes abort the build (loud, not a brick) — widen DEX to "all" or correct it.
-DEX = ['classes.dex', 'classes3.dex', 'classes7.dex']
+# "all": AndroidKeyStoreSpi and Instrumentation live in different dexes of this port's framework.jar, so open
+# the whole jar (the combined framework edit is already "all" because keybox_framework uses it). new classes
+# land in the highest dex; s.patch/new_classes abort loudly if anything does not resolve.
+DEX = "all"
 PATCH = os.path.dirname(os.path.dirname(os.path.realpath(__file__))) + '/patches/spoof/pif-framework.patch'
 
 def _mods_only(patch):
