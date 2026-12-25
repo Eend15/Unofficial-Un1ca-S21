@@ -2,8 +2,9 @@
 # Instrumentation.newApplication calls setProps, so Build fields are spoofed for GMS before it starts.
 # Co-operates with spoof_framework.py (same Instrumentation anchor): this runs after 31-spoof, inserting
 # the PIF call just before the single remaining `return-object pN`, i.e. after the games-hooks block.
-# When keybox is NOT enabled (RESTORE_KEYBOX unset), key attestation is blocked (fall back to Basic);
-# with keybox enabled, real attestation flows through the imitation keybox.
+# PlayIntegrityHooks.shouldBlockKeyAttestation() references the keybox classes; 45-keybox.sh always runs
+# alongside 44-pif.sh, so those classes are present and its real body is kept (attestation flows through
+# the imitation keybox). This patcher therefore builds only as part of the combined framework.jar edit.
 import os, re, tempfile
 # "all": AndroidKeyStoreSpi and Instrumentation live in different dexes of this port's framework.jar, so open
 # the whole jar (the combined framework edit is already "all" because keybox_framework uses it). new classes
@@ -33,9 +34,5 @@ def edit(s):
         s.inside(n, sig, 'return-object p0',
                  'invoke-static {%s}, L%sPlayIntegrityHooks;->setProps(Landroid/content/Context;)V\n    return-object p0' % (ctx, I),
                  locals=2)
-    # shouldBlockKeyAttestation()'s real body references the keybox classes (KeyProviderManager etc.). When
-    # keybox is not applied, replace it with `return true` (block key attestation -> Basic-integrity fallback),
-    # which also drops that dangling reference. Matches UN1CA's customize.sh. When 45-keybox.sh is enabled, keep
-    # the real body so attestation flows through the imitation keybox.
-    if not os.environ.get('RESTORE_KEYBOX'):
-        s.stub(I + 'PlayIntegrityHooks', 'shouldBlockKeyAttestation()Z', 1)
+    # shouldBlockKeyAttestation() keeps UN1CA's real body: it references the keybox classes that
+    # 45-keybox.sh adds (always applied with this), so attestation flows through the imitation keybox.
