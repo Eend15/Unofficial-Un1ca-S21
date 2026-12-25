@@ -77,6 +77,8 @@ PENDING = not evaluated on this donor yet; nothing is claimed about it.
 | own: version name | `ro.unica.codename` | ADAPTED | ADAPTED | series 19: "1.0 (Cinnamon Bun)" | NOT TESTED: build.prop only changes in a build |
 | own: home screen layout and Finder button as defaults | - | - | OWN | series 39: `apps/home/default_workspace.xml`, put in by `home_layout_res.py` | live on the phone, launcher runs. The default only shows for a new user or after a reset, so the result itself is NOT TESTED |
 | own: wireless DeX | - | - | OWN | `target/p3s/sff.sh`: DEX_MODE and KNOX_DESKTOP, which UN1CA lists as deprecated but One UI 9 still reads | live on the phone: the Wireless DeX tile opens the device search. NOT TESTED with a real TV |
+| own: wallpapers of a newer S model | - | - | OWN | series 43: `wallpaper-res.apk` supplied by the owner, signed again | live on the phone: the first moving wallpaper runs on the home screen as the default |
+| own: Developer options crash | - | - | OWN | series 26 (`fixes_settings.py`): the log storage option is hidden as on retail phones; with ro.debuggable=1 it showed and its property was refused | live on the phone: the page opens and scrolls to the end |
 
 ## Reported problems, in progress
 
