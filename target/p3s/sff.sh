@@ -8,3 +8,6 @@ SEC_FLOATING_FEATURE_FRAMEWORK_CONFIG_AOD_ITEM=activeclock=7,aodversion=7,clockt
 
 # Enable extra brightness feature
 SEC_FLOATING_FEATURE_LCD_SUPPORT_EXTRA_BRIGHTNESS=TRUE
+# Wireless DeX: One UI 9 still reads these two, the S24 FE has none of them
+SEC_FLOATING_FEATURE_COMMON_CONFIG_DEX_MODE=dual,wireless
+SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP=TRUE
