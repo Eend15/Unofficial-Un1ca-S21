@@ -43,3 +43,5 @@ Android (`odsign`, `odrefresh`) checks and compiles framework and `services.jar`
 zygote says "dex file checksum ... does not match" and Android runs without compiled system code, slow and without any other sign. `p3s-live.sh done`
 therefore compiles a second set after a start (`odrefresh --dalvik-cache=p3s-live`, 17 s) and `boot` uses it from the next start on, as long as its key (live
 jars, build, ART version) is right. `p3s-live.sh art` does it at once. Check: `/proc/$(pidof system_server)/maps` must list `services.jar@classes.odex`.
+
+The KernelSU app replaces `/data/adb/ksud` when it is opened, so nothing of ours may live there. The test phone starts the live files from `/data/adb/post-fs-data.d/p3s-live.sh`, with the same `runcon`.

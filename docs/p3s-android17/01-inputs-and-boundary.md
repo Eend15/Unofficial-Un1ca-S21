@@ -9,6 +9,7 @@ Status on 2026-12-22: **static analysis only. Nothing has been built, flashed or
 | Donor | SM-S721B/EUX `S721BXXSGEZK1`, `CP2A.260605.016`, SDK 37.0, One UI 9.0 (`90000`), patch 2026-11-05 | Extracted tree only; the Odin archives no longer exist locally. Backup compared file by file, 0 differences |
 | Target | SM-G998B/AUT `G998BXXSJHZC2` (CP `HZA6`), Android 15, One UI 7.0, vendor SDK 30 | All 5 Odin files match their embedded MD5 |
 | Kernel zip | `Floppy_v2.0.0-KSUNext-SUSFS-exynos2100-20261221-1348.zip` | MD5 `61cf4999b632284bf3452a45275bdf8b` matches the brief |
+| Newer kernel zip | `Floppy_v2.0.0-KSUNext-SUSFS-exynos2100-20261222-1529.zip` | SHA-256 `8464f5a7faa503437840e7c466a1913394b5b3865e1b52e899e2fc24cb93b2a2`; used from 2026-12-25 |
 | Kernel source | `28caa52b29768ee1e6eb058f4fb91af0e076898a` | Checked out clean; `Image` reports 5.10.275, `g28caa52b2976`, clang 24.0.1 (17033917) |
 | UN1CA | `sixteen` `0c2ea1d6` | No Android 17 branch upstream; already contains `target/p3s` and `platform/exynos2100` |
 | MonsterROM | `seventeen` `9353588d` | SDK 37 on exynos2100, but with an SM-S942B (S26) donor and a 5.4 Floppy kernel |
