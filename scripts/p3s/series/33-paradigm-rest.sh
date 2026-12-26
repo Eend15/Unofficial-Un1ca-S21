@@ -3,8 +3,8 @@ Q=$P/rom/prebuilts/samsung/pa2qxxx
 put_app() { local d=$SYS/priv-app/$1; [ ! -e "$d" ]; mkdir "$d"; cat "$Q/system/priv-app/$1/$1".apk* > "$d/$1.apk"; echo "$2  $d/$1.apk" | sha256sum -c --quiet
     chmod 644 "$d/$1.apk"; meta "system/priv-app/$1" 0 0 755 system_file; meta "system/priv-app/$1/$1.apk" 0 0 644 system_file; }
 # 1. Search by meaning in Settings: the real provider instead of the donor's empty stand-in (same package, both signed by Samsung)
-rm "$SYS/priv-app/SemanticSearchCore-Stub/SemanticSearchCore-Stub.apk"; rmdir "$SYS/priv-app/SemanticSearchCore-Stub"
-unmeta system/priv-app/SemanticSearchCore-Stub; unmeta system/priv-app/SemanticSearchCore-Stub/SemanticSearchCore-Stub.apk
+[ -f "$SYS/priv-app/SemanticSearchCore-Stub/SemanticSearchCore-Stub.apk" ]
+(cd "$W/system" && find system/priv-app/SemanticSearchCore-Stub) | drop_paths; rm -r "$SYS/priv-app/SemanticSearchCore-Stub"   # with its precompiled code
 put_app SemanticSearchCore e19ed0578454da0b050191c18932757b7a860623fe575cc8fe4fa1db330b23a6
 # 2. Now brief
 put_app Moments 0634e45742a25b63a1acc27f173387a60adb8048e068ff4bb32dcadcecc5d4e3
