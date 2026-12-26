@@ -16,6 +16,8 @@ run(*A, 'd', '-s', '-f', '-p', fw, '-j', '8', '-o', t, src)
 # Which spoof parts stay OUT of the page. pif (44-pif.sh) and keybox (45-keybox.sh) both have working backing,
 # so both cards are kept. Only Google Photos is left out (no backing, always out).
 OUT = ['gphotos']
+if 'P3S_SERIES' in os.environ:     # in a build, a card only comes along when its own series is selected
+    OUT += [n for n, k in (('pif', '44'), ('keybox', '45')) if k not in os.environ['P3S_SERIES'].split()]
 SG = [x for x in OUT if x in ('keybox', 'pif')]        # settings-smali dirs to skip for the parts left out
 drop = re.compile(r'unica_(%s)' % '|'.join(OUT)) if OUT else re.compile(r'(?!)')   # (?!) matches nothing
 # code
