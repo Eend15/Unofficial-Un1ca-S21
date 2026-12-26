@@ -45,3 +45,18 @@ therefore compiles a second set after a start (`odrefresh --dalvik-cache=p3s-liv
 jars, build, ART version) is right. `p3s-live.sh art` does it at once. Check: `/proc/$(pidof system_server)/maps` must list `services.jar@classes.odex`.
 
 The KernelSU app replaces `/data/adb/ksud` when it is opened, so nothing of ours may live there. The test phone starts the live files from `/data/adb/post-fs-data.d/p3s-live.sh`, with `/system/bin/runcon` (full path: scripts there run in KernelSU's busybox, whose own `runcon` swallows `-c`; that cost one start without live files, 2026-12-25).
+
+## After a framework change: compile the apps again
+
+A changed `framework.jar` makes all compiled app code invalid (`dumpsys package dexopt`: status=verify, reason=vdex). Android repairs that only while charging and idle. On 2026-12-26 that job got one minute before the cable was pulled: 44 apps compiled, SystemUI and the keyboard not. After the restart run `cmd package compile -r bg-dexopt com.android.systemui`, then `cmd package compile -r bg-dexopt -a` (about 10 minutes at most, 90 MB), and restart once more so running apps load it. New builds do this at the first start (series 35).
+
+Measured before and after, 1080p 120 Hz, three runs each (`scripts/p3s/tests`):
+
+| | before | after |
+|---|---|---|
+| notification panel, late frames | 220 of 1843 (11.9 %) | 173 of 1852 (9.3 %) |
+| fast app switching, SystemUI late frames | 48 of 4515 (1.1 %) | 35 of 4896 (0.7 %) |
+| fast app switching, launcher late frames | 169 of 4541 (3.7 %) | 169 of 4609 (3.7 %), was compiled already |
+| SystemUI own (private dirty) memory | 195 MB | 174 MB, but 98 MB more shared, reclaimable code pages |
+
+Tried and rejected: a higher minimum processor load for the app in front (`top-app/cpu.uclamp.min` 0, 30, 50, three alternating runs each). Launcher late frames 2.7 %, 3.8 %, 5.1 %; the panel did not improve.
