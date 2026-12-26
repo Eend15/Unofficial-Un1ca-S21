@@ -204,7 +204,8 @@ CMD=$(sed "s/androidboot\.selinux=permissive *//" <<< "$CMD")   # Samsung ships 
 mapfile -d "" -t args < "$W/boot/args"
 mkbootimg "${args[@]}" --cmdline "$CMD" --output "$OUT/images/boot.img"   # the last --cmdline wins
 printf SEANDROIDENFORCE >> "$OUT/images/boot.img"
-cp "$KERNEL/vendor_boot.img" "$OUT/images/vendor_boot.img"; cp "$KERNEL/dtbo_p3s.img" "$OUT/images/dtbo.img"
+python3 -I "$HERE/sensorhub_suspend.py" "$KERNEL/vendor_boot.img" "$OUT/images/vendor_boot.img"   # the sensor chip keeps running in suspend
+cp "$KERNEL/dtbo_p3s.img" "$OUT/images/dtbo.img"
 [ "$(stat -c %s "$OUT/images/boot.img")" -le 67108864 ]
 
 say "8. EROFS system and product"

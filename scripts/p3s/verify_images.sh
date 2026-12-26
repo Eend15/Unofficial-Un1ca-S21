@@ -47,7 +47,7 @@ mkdir "$C/b"; unpack_bootimg --boot_img "$B/images/boot.img" --out "$C/b" > "$C/
 grep "command line" "$C/boot.info"; grep -q "selinux=permissive" "$C/boot.info" && bad "boot image asks for permissive SELinux" || ok "boot image does not ask for permissive SELinux"
 cmp "$C/b/kernel" "$KERNEL/Image" && ok "kernel is FlopKernel's Image" || bad "kernel"
 strings "$C/b/kernel" | grep -m1 'Linux version'
-cmp "$B/images/vendor_boot.img" "$KERNEL/vendor_boot.img" && cmp "$B/images/dtbo.img" "$KERNEL/dtbo_p3s.img" && ok "vendor_boot and dtbo unchanged"
+python3 -I "$HERE/sensorhub_suspend.py" "$KERNEL/vendor_boot.img" "$C/vb-expected.img" > /dev/null && cmp "$B/images/vendor_boot.img" "$C/vb-expected.img" && cmp "$B/images/dtbo.img" "$KERNEL/dtbo_p3s.img" && ok "vendor_boot is the kernel's own with the sensor hub fix, dtbo unchanged"
 gzip -dc "$C/b/ramdisk" | cpio -tv --quiet | head -20
 for i in boot:67108864 vendor_boot:67108864 dtbo:8388608; do s=$(stat -c %s "$B/images/${i%:*}.img"); [ $s -le ${i#*:} ] && ok "${i%:*} fits ($s)" || bad "${i%:*} too large"; done
 s=$(cd "$B/images"; stat -c %s system.img vendor.img product.img odm.img | paste -sd+ | bc); [ $s -le 11739856896 ] && ok "super fits ($s)" || bad "super too large"
