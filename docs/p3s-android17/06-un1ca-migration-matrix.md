@@ -143,3 +143,10 @@ Kernel from 2026-12-25: `Floppy_v2.0.0-KSUNext-SUSFS-exynos2100-20261222-1529.zi
 Sensor hub reloads (kernel module, REIMPLEMENTED from Samsung's own driver, not from UN1CA): Floppy switches the chip's wake interrupt off in suspend and drops the "AP sleeps" pulse; after waking up the chip did not answer and was loaded again. `sensorhub_suspend.py` undoes both in `broadcom-sensorhub.ko` inside vendor_boot and cuts off the signature that no longer fits. First try 2026-12-26 kept the old signature: boot loop into recovery, old image put back. Second try flashed 2026-12-26 and works. Same 10 minute sleep test, 24 and 33 completed suspends: 9 reloads before, 0 after. Before the fix a night of 9 h 43 min had about 715 reloads and cost 620 mAh; the saving over a night is NOT measured yet. Test an edited module with `module_load_test.py` (insmod a renamed copy that stops at once: "Operation not permitted" = all load steps passed) before flashing. Correction: "SSP: set PMU to release reset" lines in the log were counted as reloads earlier; count `starting service 'lhd'` instead.
 
 Camera, UHD 60 (series 28, camera_lens.py): the other lens buttons stayed during a recording. The app's rule is fixed and live since 2026-12-26; confirmed by the owner with a UHD 60 recording: the other buttons are gone.
+
+## Build 29 (2026-12-26)
+
+Series 01 to 43 from clean firmware and an empty edit cache, kernel Floppy 20261222. Series 44 and 45 are not in it.
+Image checks: 0 failures. Of the 76 files that were live on the phone, 71 are identical, 4 have the same content in another order or packing, 1 (the empty search stand-in) is removed.
+Installed over build 27 with the data kept: two starts, no crashes, SELinux enforcing. Camera, Settings, phone, gallery, KernelSU Next and battery page open.
+Not tested in this build: calls (no SIM in the phone), Bluetooth audio, Smart View and wireless DeX with a real screen, a clean install with formatted data.
