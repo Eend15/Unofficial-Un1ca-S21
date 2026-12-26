@@ -60,3 +60,17 @@ Measured before and after, 1080p 120 Hz, three runs each (`scripts/p3s/tests`):
 | SystemUI own (private dirty) memory | 195 MB | 174 MB, but 98 MB more shared, reclaimable code pages |
 
 Tried and rejected: a higher minimum processor load for the app in front (`top-app/cpu.uclamp.min` 0, 30, 50, three alternating runs each). Launcher late frames 2.7 %, 3.8 %, 5.1 %; the panel did not improve.
+
+## The whole system service compiled (2026-12-26)
+
+Samsung ships `services.jar` as speed-profile: 3.5 MB of code, without `startNewTransition` and `finishAllTransitions`. Those ran interpreted while holding the window manager lock, and SystemUI's animation thread waited for it 30 to 40 ms. Now compiled with `speed` (98 MB): live through `p3s-live.sh`, in builds through `dalvik.vm.systemservercompilerfilter` (series 35, not tried in a build yet). `tests/window_animations.sh`, four rounds each:
+
+| | before | after |
+|---|---|---|
+| processor time of system_server per round | 10.3 s | 9.4 s |
+| launcher late frames | 85 of 5508 (1.5 %) | 63 of 5405 (1.2 %) |
+| SystemUI late frames | 50 of 8400 (0.6 %) | 34 of 8123 (0.4 %) |
+| animation thread stuck 30 ms or longer | 6 times | 3 times |
+| system_server memory (PSS) | 383 MB | 418 MB, the extra is reclaimable code |
+
+The notification panel did not change (9.2 %). Frames of 65 to 400 ms in SystemUI come from switching the screen off and on again within a second: it then builds the always-on display and the lock screen at the same time (reproduced 3 of 3). Not caused by app switching, not solved.

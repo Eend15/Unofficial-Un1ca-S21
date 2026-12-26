@@ -50,13 +50,13 @@ apply() {
 }
 # Android compiles its own jars before the live files are in place and then refuses the result, because the jars differ: everything in
 # system_server would run uncompiled. So keep a second set, made from the live jars after a start and used from the next start on.
-A=/data/misc/apexdata/com.android.art
+A=/data/misc/apexdata/com.android.art F=speed # like dalvik.vm.systemservercompilerfilter in the build (series 35)
 art_key() { find $R/system/framework $R/system_ext/framework -name '*.jar' -exec sha256sum {} + 2>/dev/null | sort > $D/jars
-    [ -s $D/jars ] && { cat $D/jars; build; grep -F com.android.art /apex/apex-info-list.xml; } | sha256sum | cut -c1-64; }
+    [ -s $D/jars ] && { cat $D/jars; echo $F; build; grep -F com.android.art /apex/apex-info-list.xml; } | sha256sum | cut -c1-64; }
 art_use() { k=$(art_key); [ -n "$k" ] && [ "$(cat $A/p3s-live/key 2>/dev/null)" = "$k" ] && mount --bind $A/p3s-live $A/dalvik-cache && say "compiled code of the live files is used"; }
 art_make() { k=$(art_key); [ -n "$k" ] || { rm -rf $A/p3s-live; return; }; [ "$(cat $A/p3s-live/key 2>/dev/null)" = "$k" ] && return
     mounted $A/dalvik-cache && umount -l $A/dalvik-cache; rm -rf $A/p3s-live; export $(tr '\0' '\n' < /proc/$(pidof zygote64)/environ | grep CLASSPATH= )
-    /apex/com.android.art/bin/odrefresh --dalvik-cache=p3s-live --force-compile > /dev/null 2>&1; rc=$?
+    /apex/com.android.art/bin/odrefresh --dalvik-cache=p3s-live --system-server-compiler-filter=$F --force-compile > /dev/null 2>&1; rc=$?
     [ $rc = 80 ] && [ -s $A/p3s-live/arm64/boot.oat ] && echo "$k" > $A/p3s-live/key || { rm -rf $A/p3s-live; say "ERROR compiling the live jars: $rc"; return; }
     say "live jars compiled, used from the next start"; }
 

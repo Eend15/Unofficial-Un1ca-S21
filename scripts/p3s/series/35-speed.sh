@@ -8,3 +8,6 @@ for r in first-boot boot-after-ota; do [ "$(grep -c "^pm.dexopt.$r=verify$" "$B"
 #    clock sent an order that failed, eight times, with the processor awake. The S24 FE does not ask for it either.
 F=$SYS/etc/floating_feature.xml; [ "$(grep -c '_CONFIG_AOD_ITEM>activeclock=7,aodversion=7' "$F")" = 1 ]
 sed 's#_CONFIG_AOD_ITEM>activeclock=7,#_CONFIG_AOD_ITEM>#' "$F" > "$W/t"; rm "$F"; mv "$W/t" "$F"; chmod 644 "$F"
+# 3. Samsung compiles only a small part of the system service (3.5 of 98 MB); starting and ending a window animation is not in it. Compile all of it:
+#    9 % less processor time and about 25 % fewer late frames while switching apps fast. Costs 95 MB of storage and about 10 s at the first start.
+B=$SYS/build.prop; ! grep -q '^dalvik.vm.systemservercompilerfilter=' "$B"; echo dalvik.vm.systemservercompilerfilter=speed >> "$B"
