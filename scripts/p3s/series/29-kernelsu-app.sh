@@ -4,7 +4,7 @@
 # Not in this repository: put it in $P/inputs/store. Its certificate is the one the kernel accepts. Another kernel: look up its number first
 # (KSU_VERSION_FALLBACK in drivers/ksunext/kernel/Kbuild, or "ksud debug info" on the phone).
 F=$P/inputs/store/com.rifsxd.ksunext.apk; echo "9e362889d0f744af572d58d3fd83e940af82b02b8e4241130c26f05c41dff842  $F" | sha256sum -c --quiet
-echo "f4542b75de27750fda303c7bf21dd46e62bf57d9bf4a525f7e1d29b30acbff93  $KERNEL/Image" | sha256sum -c --quiet || { echo "this app was chosen for kernel floppy-20261222"; exit 1; }
+echo "11bb26cd9355986b2d3740ad41b3fd0c02ac1443766ed44448143cf46583b23a  $KERNEL/Image" | sha256sum -c --quiet || { echo "this app was chosen for kernel floppy-20261226"; exit 1; }
 [ ! -e "$SYS/etc/unica" ]; mkdir "$SYS/etc/unica"; cp "$F" "$SYS/etc/unica/KernelSU-Next.apk"; echo 33767 > "$SYS/etc/unica/KernelSU-Next.version"
 cp "$HERE/ksu/unica-ksu.sh" "$SYS/bin/unica-ksu.sh"; cp "$HERE/ksu/unica-ksu.rc" "$SYS/etc/init/unica-ksu.rc"
 chmod 755 "$SYS/etc/unica" "$SYS/bin/unica-ksu.sh"; chmod 644 "$SYS/etc/unica/KernelSU-Next.apk" "$SYS/etc/unica/KernelSU-Next.version" "$SYS/etc/init/unica-ksu.rc"

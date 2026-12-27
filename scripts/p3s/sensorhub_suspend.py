@@ -10,6 +10,7 @@ checked first, so another build of the kernel stops here instead of getting a wr
 
 The modules are signed, although /proc/config.gz says CONFIG_MODULE_SIG is not set (it shows a stock configuration).
 A module with a wrong signature is refused without a message and init then panics: a boot loop (2026-12-26 first try).
+Floppy 20261226 (820a163c6d9a) has both changes itself: its image is then copied as it is, with its own signatures.
 This kernel does accept a module without a signature (CONFIG_MODULE_SIG_PROTECT, both symbol lists empty), so it is cut off.
 """
 import gzip, hashlib, struct, sys
@@ -76,6 +77,21 @@ def patch(d):
     k.reloc(f + 0x40, None, None); k.word(f + 0x40, 0x91000000, NOP)
 
 
+def fixed(d):
+    """True when the kernel's own code has both changes: no wake switch in suspend, and AP sleep set to 0 first, then to 1."""
+    k = Ko(d); names = {v[0]: n for n, v in k.syms.items()}
+    def calls(fn):
+        _, a, size = k.syms[fn]
+        r = [struct.unpack_from('<QQq', d, o) for o in range(k.rela[4], k.rela[4] + k.rela[5], 24)]
+        return [(x[0], names.get(x[1] >> 32)) for x in sorted(r) if a <= x[0] < a + size and x[1] & 0xffffffff == R_CALL26]
+    if any(n == 'irq_set_irq_wake' for _, n in calls('bcm_spi_suspend')):
+        return False
+    sets = [struct.unpack_from('<I', d, k.text[4] + a - 4)[0] for a, n in calls('ssp_suspend') if n == 'gpiod_set_raw_value']
+    w = [struct.unpack_from('<I', d, k.text[4] + a - 8)[0] for a, n in calls('ssp_suspend') if n == 'gpiod_set_raw_value']
+    # mov w1, wzr right before the first call; mov w1, #1 at most two before the second
+    return len(sets) == 2 and sets[0] == 0x2a1f03e1 and 0x52800021 in (sets[1], w[1])
+
+
 def unsign(d):
     m = b'~Module signature appended~\n'
     assert d.endswith(m), 'module is not signed'
@@ -102,7 +118,10 @@ def main(src, dst):
         fs, ns = int(rd[o + 54:o + 62], 16), int(rd[o + 94:o + 102], 16)
         name = bytes(rd[o + 110:o + 110 + ns - 1]); data = (o + 110 + ns + 3) & ~3
         if name == NAME:
-            ko = rd[data:data + fs]; patch(ko); ko = unsign(ko); hit += 1
+            ko = rd[data:data + fs]
+            if fixed(ko):
+                open(dst, 'wb').write(open(src, 'rb').read()); print('the kernel has the fix itself, image unchanged'); return
+            patch(ko); ko = unsign(ko); hit += 1
             end = (data + fs + 3) & ~3; fs = len(ko)
             rd[data:end] = ko + b'\0' * (-(data + fs) % 4); rd[o + 54:o + 62] = b'%08X' % fs
             print('module sha256', hashlib.sha256(ko).hexdigest())
