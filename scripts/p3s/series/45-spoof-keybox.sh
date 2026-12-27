@@ -3,7 +3,7 @@
 # Classes + keystore hooks: smali/keybox_framework.py (framework.jar). The imported keybox is stored at
 # runtime in Settings.Secure "unica_keybox_data"; the enable flag/status is persist.sys.unica.keybox.
 # The user supplies their own Google-signed keybox XML (Import); nothing is shipped here.
-# Works with 44-pif.sh: PlayIntegrityHooks lets the imitation keybox answer key attestation (DEVICE/STRONG).
+# Works with 44-spoof-pif.sh: PlayIntegrityHooks lets the imitation keybox answer key attestation (DEVICE/STRONG).
 # All hooks are method-scoped in keybox_framework.py and build clean against this port's framework.jar; the
 # runtime flag persist.sys.unica.keybox (off by default, below) is the kill switch, so no build-time gate.
 edit_code framework/framework.jar keybox_framework.py

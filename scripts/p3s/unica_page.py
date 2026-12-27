@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put UN1CA's own settings page (unica/mods/settings/SecSettings.apk) into Samsung's Settings app.
 usage: unica_page.py IN.apk OUT.apk MOD_DIR NL_STRINGS FRAMEWORK_APKS(comma) WORK KEYPREFIX      env: APKTOOL, BUILD_TOOLS
-Left out: Google Photos (always). Play Integrity (44-pif.sh) and Keybox (45-keybox.sh) are both in; their framework/services backing builds clean.
+Left out: Google Photos (always). Play Integrity (44-spoof-pif.sh) and Keybox (45-spoof-keybox.sh) are both in; their framework/services backing builds clean.
 Samsung's code (dex files) is copied unchanged; UN1CA's code goes into a new dex file."""
 import glob, os, re, shutil, subprocess, sys
 src, out, mod, nl, fws, w, key = sys.argv[1:]; bt = os.environ['BUILD_TOOLS']; A = ['java', '-Xmx6g', '-jar', os.environ['APKTOOL']]
@@ -13,7 +13,7 @@ def wr(p, t): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encod
 fw, t = w + '/fw', w + '/t'; os.makedirs(fw)
 for f in fws.split(','): run(*A, 'if', '-p', fw, f)
 run(*A, 'd', '-s', '-f', '-p', fw, '-j', '8', '-o', t, src)
-# Which spoof parts stay OUT of the page. pif (44-pif.sh) and keybox (45-keybox.sh) both have working backing,
+# Which spoof parts stay OUT of the page. pif (44-spoof-pif.sh) and keybox (45-spoof-keybox.sh) both have working backing,
 # so both cards are kept. Only Google Photos is left out (no backing, always out).
 OUT = ['gphotos']
 if 'P3S_SERIES' in os.environ:     # in a build, a card only comes along when its own series is selected

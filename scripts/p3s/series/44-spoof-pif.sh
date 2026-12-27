@@ -3,8 +3,9 @@
 # Classes + hooks: smali/pif_framework.py (framework.jar) and smali/pif_services.py (services.jar).
 # Props live in persist.sys.pif.* system properties, set by the Update/Import actions in SecSettings;
 # the enable flag is persist.sys.unica.pif (off until the user turns it on in the page).
-# Both patchers validate clean against this port's framework.jar / services.jar. pif_framework.py stubs
-# shouldBlockKeyAttestation while keybox is off (RESTORE_KEYBOX unset); 45-keybox.sh flips that.
+# Both patchers validate clean against this port's framework.jar / services.jar. pif_framework.py keeps
+# PlayIntegrityHooks.shouldBlockKeyAttestation()'s real body, which references the keybox classes that
+# 45-spoof-keybox.sh installs, so select 44 and 45 together in P3S_SERIES (framework.jar won't resolve otherwise).
 edit_code framework/framework.jar pif_framework.py
 edit_code framework/services.jar pif_services.py
 
