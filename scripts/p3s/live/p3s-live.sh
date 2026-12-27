@@ -14,8 +14,21 @@ mounted() { grep -q " $1 " /proc/mounts; }
 open_img() {
     mounted $MNT && return 0
     [ -f $IMG ] || return 1
-    # the kernel reads a loop image itself; the policy allows that for the label vold uses for its images
-    chmod 600 $IMG && chcon u:object_r:vold_data_file:s0 $IMG && mkdir -p $MNT && mount -t ext4 -o loop,noatime $IMG $MNT && return 0
+    chmod 600 $IMG && chcon u:object_r:vold_data_file:s0 $IMG && mkdir -p $MNT || return 1
+    # Do NOT use `mount -o loop`: at post-fs-data its auto-allocated device can be the one zram is taking
+    # for its backing (seen as loop36 -> EXT4 "unable to read superblock"), so the mount dies before any
+    # bind and no live files apply. Allocate an explicit free loop device and let `mount` itself be the
+    # readability test; a device that fails (the colliding one) is left attached so the next `losetup -f`
+    # skips it, and we try the next. losetup -j below detaches all of them (parked ones included) on failure.
+    parked= n=0
+    while [ $n -lt 8 ]; do
+        n=$((n + 1)); dev=$(losetup -f 2>/dev/null) || break
+        losetup "$dev" "$IMG" 2>/dev/null || { parked="$parked $dev"; continue; }
+        if mount -t ext4 -o noatime "$dev" $MNT 2>/dev/null; then
+            for p in $parked; do losetup -d "$p" 2>/dev/null; done; return 0
+        fi
+        parked="$parked $dev"
+    done
     losetup -j $IMG | while IFS=: read -r l x; do losetup -d "$l"; done; return 1
 }
 # making the single files read-only makes the whole image read-only until the next start
