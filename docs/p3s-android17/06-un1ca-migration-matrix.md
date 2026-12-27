@@ -4,6 +4,22 @@ Order: hardware description first, then hardware blobs, then code patches, then 
 `scripts/p3s/series/` and is selected with `P3S_SERIES`. "Tested" means seen working on the phone.
 PENDING = not evaluated on this donor yet; nothing is claimed about it.
 
+The Spoof settings page needs FOUR series selected together in `P3S_SERIES`: **23** (page UI), **31** (hide
+developer status / hide installed apps), **44** (Play Integrity Fix) and **45** (keybox hardware attestation).
+44 and 45 are a pair — framework.jar will not resolve with only one. These are standard UN1CA features, restored
+at the owner's request; keep them in the build. A number left out of `P3S_SERIES` is simply absent from the build
+(build_barebones.sh applies only the numbers listed, no default), so do NOT drop 23/31/44/45 when assembling it.
+
+**Canonical full build (use this unless deliberately narrowing):**
+
+    P3S_SERIES="01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45"
+
+This is every file in `scripts/p3s/series/` in order = build 29's set (01-43) plus the Spoof backing (44, 45).
+There is no auto-glob and no default: a number not in this string is silently absent, so renaming a series file
+does NOT make it build — the number must appear here. Build 29 shipped without the Spoof backing only because it
+used 01-43. The spoof backing series are named `31-spoof.sh`, `44-spoof-pif.sh`, `45-spoof-keybox.sh` (page host:
+`23-options.sh`); keep 23 31 44 45 together.
+
 | Patch | Original implementation | Android 17 status | One UI 9 status | p3s adaptation | Result |
 |---|---|---|---|---|---|
 | vndk | VNDK 30 from an A73 | ADAPTED | ADAPTED | own VNDK 30, in the barebones build | boots |
@@ -67,8 +83,10 @@ PENDING = not evaluated on this donor yet; nothing is claimed about it.
 | mods: paradigm, brand sound | one instruction in SecSoundPicker | DIRECT | DIRECT | series 33 | live on build 27: "Galaxy brand sound" is in the ringtone list. Playing it not tested |
 | mods: paradigm, pet detector | three model files in vendor | DIRECT | DIRECT | series 33, `etc/petdetector/studio_pd` (6.3 MB) | live on build 27: files present with the right label. Use by an app NOT TESTED; the new vendor step of `build_barebones.sh` has not run in a build yet |
 | mods: preload | downloads apps | ADAPTED | ADAPTED | series 22: Clock 12.6.06.2, Calculator 12.6.00.35 and Calendar 12.8.01.0 from the Galaxy Store as system apps, fixed SHA-256, files not in the repository. Samsung Internet (UN1CA's choice) not added | build 22: all three open, no crash |
-| mods: pif, keybox, prophide, knoxpatch, Google Photos | forged proof about the phone for a service | left out | left out | not an app compatibility change; they defeat checks of Google and others | |
+| mods: pif, keybox | Play Integrity Fix and spoof hardware attestation | ADAPTED | ADAPTED | RESTORED at the owner's request (standard UN1CA features): pif is series 44, keybox is series 45, both selected together in `P3S_SERIES` (see the two rows below). prophide, knoxpatch and Google Photos are still left out | pif + keybox: see series 44 and 45 |
 | mods: hma, gamesprops, settings (hide developer status): the spoof page | framework classes, ten hooks in ComputerEngine and ActivityStarter | ADAPTED | ADAPTED, hma system part REIMPLEMENTED | series 31, page from series 23: UN1CA's classes in classes7.dex; hidden apps answered in one place (`AppsFilterBase`), the main switch moved into the list because One UI 9 took it out of the activity. Asked for by the owner. Hide apps and games start switched off (UN1CA: on) | live on build 27: 23 s to the screen, Enforcing, all pages open. As an ordinary app: hidden app gone from package info, app list and launcher query, back when off, still there for the system; adb and developer options read 0 for a chosen app only; PUBG package sees SM-S928B. Not yet in a full build |
+| mods: pif (Play Integrity Fix) | framework + services classes and hooks, keystore attestation | ADAPTED | ADAPTED | series 44, page from series 23: UN1CA's `PlayIntegrityHooks` in framework.jar and services.jar, ported as method-scoped edits with unique labels (no line-number renumbering, boot profile stays valid); enable flag `persist.sys.unica.pif` off by default; spoof props in `persist.sys.pif.*`, set from the page's Update/Import. Needs series 45 too (framework.jar references the keybox classes) | build-validated against the on-device framework.jar and services.jar (compile exit 0); NOT device-tested. Absent from full builds up to 29 because 44/45 were never in `P3S_SERIES` |
+| mods: keybox (spoof hardware attestation) | 17 keybox classes + ~12 keystore proxy hooks | ADAPTED | ADAPTED | series 45: `KeyboxImitationHooks` in framework.jar; method-scoped hooks on the `IKeystoreService`/`IKeystoreSecurityLevel` proxies, the `KeyStore2` getSecurityLevel lambda and `KeymasterUtils`; EC key-pair generator registered. The owner imports their own Google-signed keybox XML at runtime (Settings.Secure `unica_keybox_data`); nothing is shipped or generated. Enable flag `persist.sys.unica.keybox` off by default | build-validated against the on-device framework.jar (compile exit 0); NOT device-tested. Needs series 44 too |
 | mods: paradigm, weather wallpaper and My FanCam | S25 Ultra apps and flags | ADAPTED | ADAPTED | series 34 | live on build 27: both are present behind Samsung's own "Continue" page. Real use NOT TESTED |
 | legacy: face HAL | older face HALs hand the preview over as pictures | REIMPLEMENTED | REIMPLEMENTED | series 36: the registration page draws the pictures of this phone's HIDL 3.0 face HAL and shows its real advice | cause seen in the owner's own attempt: 73 of 80 pictures judged "move face up", while the screen was black. Drawing checked on the phone with a made-up picture. Registering a face NOT TESTED; a real build NOT TESTED |
 | platform/exynos2100/blobs: wireless display | 32-bit stock `remotedisplay` and libraries | ADAPTED | ADAPTED | series 37: the donor's 64-bit source works with this vendor, but crashed as soon as a TV asked for the stream: 512 bytes read into a buffer of 255 in libstagefright, only on OMX encoders | live on build 27 with a made-up TV on the phone itself: no crash, connection set up, sound arrives. Two causes for the missing picture, both in series 38: the kernel's exynos-fb-hwc layer never sets a mode on the writeback display and refuses every frame, so the GPU draws it; and the donor's source picked the 32-bit OMX encoder, which cannot take its buffers (24 bytes into 12), so it now asks for c2.exynos.h264.encoder. Tested live on 2026-12-25 with the made-up TV: 587 frames of 1920x1080 H.264 and AAC sound, no frame dropped, picture looked at. NOT TESTED with a real TV |

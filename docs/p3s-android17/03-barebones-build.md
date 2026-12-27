@@ -16,6 +16,10 @@
     scripts/p3s/verify_labels.sh   WORKSPACE OUTPUT
     scripts/p3s/package_barebones.sh WORKSPACE OUTPUT LABEL
 
+The UN1CA series to apply come from the `P3S_SERIES` environment variable (space-separated numbers, no default,
+no auto-glob). Use the canonical full set in `06-un1ca-migration-matrix.md` — `P3S_SERIES="01 02 ... 45"` — which
+includes the Spoof backing 44/45. A number left out is silently absent; renaming a series file does not change this.
+
 Inputs are only read. No UN1CA or MonsterROM patch, debloat or tweak is applied. UN1CA's updater binary, tools and
 AOSP test keys are used for packaging and signing.
 
