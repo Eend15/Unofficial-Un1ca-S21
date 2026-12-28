@@ -204,7 +204,8 @@ CMD=$(sed "s/androidboot\.selinux=permissive *//" <<< "$CMD")   # Samsung ships 
 mapfile -d "" -t args < "$W/boot/args"
 mkbootimg "${args[@]}" --cmdline "$CMD" --output "$OUT/images/boot.img"   # the last --cmdline wins
 printf SEANDROIDENFORCE >> "$OUT/images/boot.img"
-python3 -I "$HERE/sensorhub_suspend.py" "$KERNEL/vendor_boot.img" "$OUT/images/vendor_boot.img"   # the sensor chip keeps running in suspend
+python3 -I "$HERE/sensorhub_suspend.py" "$KERNEL/vendor_boot.img" "$OUT/vb-sensorhub.img"   # the sensor chip keeps running in suspend
+python3 -I "$HERE/wifi_powersave.py" "$OUT/vb-sensorhub.img" "$OUT/images/vendor_boot.img"; rm "$OUT/vb-sensorhub.img"   # the Wi-Fi chip goes back to power save
 cp "$KERNEL/dtbo_p3s.img" "$OUT/images/dtbo.img"
 [ "$(stat -c %s "$OUT/images/boot.img")" -le 67108864 ]
 
